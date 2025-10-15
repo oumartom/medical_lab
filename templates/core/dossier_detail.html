@@ -1,0 +1,90 @@
+{% extends 'base.html' %}
+
+{% block title %}Dossier {{ dossier.numero }}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
+    <h1 class="h2"><i class="bi bi-folder"></i> Dossier {{ dossier.numero }}</h1>
+    <div>
+        <a href="{% url 'generer_facture' dossier.pk %}" class="btn btn-info" target="_blank">
+            <i class="bi bi-receipt"></i> Télécharger Facture
+        </a>
+        <a href="{% url 'resultat_saisie' dossier.pk %}" class="btn btn-warning">
+            <i class="bi bi-pencil-square"></i> Saisir Résultats
+        </a>
+        {% if dossier.statut == 'termine' %}
+        <a href="{% url 'generer_rapport' dossier.pk %}" class="btn btn-success" target="_blank">
+            <i class="bi bi-file-earmark-pdf"></i> Télécharger Rapport
+        </a>
+        {% endif %}
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header">Informations Patient</div>
+            <div class="card-body">
+                <p><strong>Nom:</strong> {{ dossier.patient.nom }} {{ dossier.patient.prenom }}</p>
+                <p><strong>Âge:</strong> {{ dossier.patient.age }} ans</p>
+                <p><strong>Sexe:</strong> {{ dossier.patient.get_sexe_display }}</p>
+                <p><strong>Téléphone:</strong> {{ dossier.patient.telephone }}</p>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header">Informations Dossier</div>
+            <div class="card-body">
+                <p><strong>Numéro:</strong> {{ dossier.numero }}</p>
+                <p><strong>Date:</strong> {{ dossier.date_creation|date:"d/m/Y H:i" }}</p>
+                <p><strong>Statut:</strong> 
+                    {% if dossier.statut == 'enregistre' %}
+                        <span class="badge bg-info">{{ dossier.get_statut_display }}</span>
+                    {% elif dossier.statut == 'en_cours' %}
+                        <span class="badge bg-warning">{{ dossier.get_statut_display }}</span>
+                    {% else %}
+                        <span class="badge bg-success">{{ dossier.get_statut_display }}</span>
+                    {% endif %}
+                </p>
+                <p><strong>Paiement:</strong> 
+                    {% if dossier.statut_paiement == 'paye' %}
+                        <span class="badge bg-success">Payé</span>
+                    {% else %}
+                        <span class="badge bg-warning">En attente</span>
+                    {% endif %}
+                </p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card mt-3">
+    <div class="card-header">Examens Demandés</div>
+    <div class="card-body">
+        <table class="table">
+            <thead>
+                <tr>
+                    <th>Code</th>
+                    <th>Examen</th>
+                    <th>Prix</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for examen in dossier.examens.all %}
+                <tr>
+                    <td>{{ examen.code }}</td>
+                    <td>{{ examen.nom }}</td>
+                    <td>{{ examen.prix|floatformat:0 }} FCFA</td>
+                </tr>
+                {% endfor %}
+                <tr class="table-active">
+                    <td colspan="2"><strong>TOTAL</strong></td>
+                    <td><strong>{{ dossier.montant_total|floatformat:0 }} FCFA</strong></td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

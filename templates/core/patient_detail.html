@@ -1,0 +1,86 @@
+{% extends 'base.html' %}
+
+{% block title %}Détails Patient{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
+    <h1 class="h2"><i class="bi bi-person"></i> {{ patient.nom }} {{ patient.prenom }}</h1>
+    <div>
+        <a href="{% url 'patient_update' patient.pk %}" class="btn btn-warning">
+            <i class="bi bi-pencil"></i> Modifier
+        </a>
+        <a href="{% url 'dossier_create' patient.pk %}" class="btn btn-primary">
+            <i class="bi bi-folder-plus"></i> Nouveau Dossier
+        </a>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-header">Informations Personnelles</div>
+            <div class="card-body">
+                <p><strong>Nom complet:</strong> {{ patient.nom }} {{ patient.prenom }}</p>
+                <p><strong>Âge:</strong> {{ patient.age }} ans</p>
+                <p><strong>Date de naissance:</strong> {{ patient.date_naissance|date:"d/m/Y" }}</p>
+                <p><strong>Sexe:</strong> {{ patient.get_sexe_display }}</p>
+                <p><strong>Téléphone:</strong> {{ patient.telephone }}</p>
+                {% if patient.email %}
+                <p><strong>Email:</strong> {{ patient.email }}</p>
+                {% endif %}
+                {% if patient.adresse %}
+                <p><strong>Adresse:</strong> {{ patient.adresse }}</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-8">
+        <div class="card">
+            <div class="card-header">Historique des Dossiers</div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-hover">
+                        <thead>
+                            <tr>
+                                <th>Numéro</th>
+                                <th>Date</th>
+                                <th>Statut</th>
+                                <th>Montant</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for dossier in dossiers %}
+                            <tr>
+                                <td>{{ dossier.numero }}</td>
+                                <td>{{ dossier.date_creation|date:"d/m/Y H:i" }}</td>
+                                <td>
+                                    {% if dossier.statut == 'enregistre' %}
+                                        <span class="badge bg-info">{{ dossier.get_statut_display }}</span>
+                                    {% elif dossier.statut == 'en_cours' %}
+                                        <span class="badge bg-warning">{{ dossier.get_statut_display }}</span>
+                                    {% else %}
+                                        <span class="badge bg-success">{{ dossier.get_statut_display }}</span>
+                                    {% endif %}
+                                </td>
+                                <td>{{ dossier.montant_total|floatformat:0 }} FCFA</td>
+                                <td>
+                                    <a href="{% url 'dossier_detail' dossier.pk %}" class="btn btn-sm btn-info">
+                                        <i class="bi bi-eye"></i>
+                                    </a>
+                                </td>
+                            </tr>
+                            {% empty %}
+                            <tr>
+                                <td colspan="5" class="text-center text-muted">Aucun dossier</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

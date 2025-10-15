@@ -1,0 +1,58 @@
+{% extends 'base.html' %}
+{% load custom_filters %}
+
+{% block title %}Saisie des Résultats{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
+    <h1 class="h2"><i class="bi bi-pencil-square"></i> Saisie des Résultats - Dossier {{ dossier.numero }}</h1>
+</div>
+
+<div class="card mb-3">
+    <div class="card-body">
+        <p><strong>Patient:</strong> {{ dossier.patient.nom }} {{ dossier.patient.prenom }} - {{ dossier.patient.age }} ans</p>
+        <p><strong>Date du dossier:</strong> {{ dossier.date_creation|date:"d/m/Y H:i" }}</p>
+    </div>
+</div>
+
+{% for examen in dossier.examens.all %}
+<div class="card mb-3">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <h5 class="mb-0">{{ examen.nom }} ({{ examen.code }})</h5>
+        {% if examen.id in resultats_existants %}
+            {% if resultats_existants|get_item:examen.id|attr:"valide" %}
+                <span class="badge bg-success">Validé</span>
+            {% else %}
+                <span class="badge bg-warning">En attente de validation</span>
+            {% endif %}
+        {% endif %}
+    </div>
+    <div class="card-body">
+        <form method="post">
+            {% csrf_token %}
+            <input type="hidden" name="examen_id" value="{{ examen.id }}">
+            <div class="mb-3">
+                <label class="form-label">Résultat</label>
+                <textarea name="valeur" class="form-control" rows="3" required>{% if examen.id in resultats_existants %}{{ resultats_existants|get_item:examen.id|attr:"valeur" }}{% endif %}</textarea>
+            </div>
+            <div class="mb-3">
+                <label class="form-label">Commentaire</label>
+                <textarea name="commentaire" class="form-control" rows="2">{% if examen.id in resultats_existants %}{{ resultats_existants|get_item:examen.id|attr:"commentaire" }}{% endif %}</textarea>
+            </div>
+            <button type="submit" class="btn btn-primary">
+                <i class="bi bi-save"></i> Enregistrer
+            </button>
+            {% if examen.id in resultats_existants and not resultats_existants|get_item:examen.id|attr:"valide" %}
+                <a href="{% url 'resultat_valider' resultats_existants|get_item:examen.id|attr:'id' %}" class="btn btn-success">
+                    <i class="bi bi-check-circle"></i> Valider
+                </a>
+            {% endif %}
+        </form>
+    </div>
+</div>
+{% endfor %}
+
+<a href="{% url 'dossier_detail' dossier.pk %}" class="btn btn-secondary">
+    <i class="bi bi-arrow-left"></i> Retour au Dossier
+</a>
+{% endblock %}

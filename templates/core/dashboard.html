@@ -1,0 +1,116 @@
+{% extends 'base.html' %}
+
+{% block title %}Tableau de bord - Cabinet Médical{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
+    <h1 class="h2"><i class="bi bi-speedometer2"></i> Tableau de bord</h1>
+</div>
+
+<div class="row">
+    <div class="col-md-3">
+        <div class="card stat-card">
+            <div class="card-body">
+                <h6 class="text-muted">Patients Total</h6>
+                <h3 class="mb-0">{{ stats.patients_total }}</h3>
+                <small class="text-muted">+{{ stats.patients_jour }} aujourd'hui</small>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card stat-card">
+            <div class="card-body">
+                <h6 class="text-muted">Dossiers en cours</h6>
+                <h3 class="mb-0">{{ stats.dossiers_en_cours }}</h3>
+                <small class="text-muted">{{ stats.dossiers_total }} total</small>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card stat-card">
+            <div class="card-body">
+                <h6 class="text-muted">Recettes du jour</h6>
+                <h3 class="mb-0">{{ stats.recettes_jour|floatformat:0 }} FCFA</h3>
+                <small class="text-muted">{{ stats.recettes_mois|floatformat:0 }} ce mois</small>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card stat-card">
+            <div class="card-body">
+                <h6 class="text-muted">Dossiers terminés</h6>
+                <h3 class="mb-0">{{ stats.dossiers_termines }}</h3>
+                <small class="text-muted">{{ stats.dossiers_jour }} aujourd'hui</small>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row mt-4">
+    <div class="col-md-8">
+        <div class="card">
+            <div class="card-header">
+                <i class="bi bi-clock-history"></i> Dossiers récents
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-hover">
+                        <thead>
+                            <tr>
+                                <th>Numéro</th>
+                                <th>Patient</th>
+                                <th>Date</th>
+                                <th>Statut</th>
+                                <th>Montant</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for dossier in dossiers_recents %}
+                            <tr onclick="window.location='{% url 'dossier_detail' dossier.pk %}'" style="cursor: pointer;">
+                                <td>{{ dossier.numero }}</td>
+                                <td>{{ dossier.patient }}</td>
+                                <td>{{ dossier.date_creation|date:"d/m/Y H:i" }}</td>
+                                <td>
+                                    {% if dossier.statut == 'enregistre' %}
+                                        <span class="badge bg-info">{{ dossier.get_statut_display }}</span>
+                                    {% elif dossier.statut == 'en_cours' %}
+                                        <span class="badge bg-warning">{{ dossier.get_statut_display }}</span>
+                                    {% else %}
+                                        <span class="badge bg-success">{{ dossier.get_statut_display }}</span>
+                                    {% endif %}
+                                </td>
+                                <td>{{ dossier.montant_total|floatformat:0 }} FCFA</td>
+                            </tr>
+                            {% empty %}
+                            <tr>
+                                <td colspan="5" class="text-center text-muted">Aucun dossier récent</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-header">
+                <i class="bi bi-graph-up"></i> Examens populaires
+            </div>
+            <div class="card-body">
+                <ul class="list-group list-group-flush">
+                    {% for examen in examens_populaires %}
+                    <li class="list-group-item d-flex justify-content-between align-items-center">
+                        {{ examen.nom }}
+                        <span class="badge bg-primary rounded-pill">{{ examen.nb_utilisations }}</span>
+                    </li>
+                    {% empty %}
+                    <li class="list-group-item text-center text-muted">Aucune donnée disponible</li>
+                    {% endfor %}
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

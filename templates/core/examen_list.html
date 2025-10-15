@@ -1,0 +1,56 @@
+{% extends 'base.html' %}
+
+{% block title %}Liste des Examens{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
+    <h1 class="h2"><i class="bi bi-clipboard-pulse"></i> Catalogue des Examens</h1>
+</div>
+
+{% for categorie in categories %}
+<div class="card mb-3">
+    <div class="card-header">
+        <h5 class="mb-0">{{ categorie.nom }}</h5>
+        {% if categorie.description %}<small class="text-muted">{{ categorie.description }}</small>{% endif %}
+    </div>
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th>Code</th>
+                        <th>Examen</th>
+                        <th>Prix</th>
+                        <th>Statut</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for examen in categorie.examens.all %}
+                    <tr>
+                        <td>{{ examen.code }}</td>
+                        <td>{{ examen.nom }}</td>
+                        <td>{{ examen.prix|floatformat:0 }} FCFA</td>
+                        <td>
+                            {% if examen.actif %}
+                                <span class="badge bg-success">Actif</span>
+                            {% else %}
+                                <span class="badge bg-secondary">Inactif</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="4" class="text-muted">Aucun examen dans cette catégorie</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% empty %}
+<div class="alert alert-info">
+    Aucune catégorie d'examen disponible. Utilisez l'interface d'administration pour en ajouter.
+</div>
+{% endfor %}
+{% endblock %}

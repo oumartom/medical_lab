@@ -1,0 +1,72 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ title }}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
+    <h1 class="h2"><i class="bi bi-folder-plus"></i> {{ title }}</h1>
+</div>
+
+<div class="card">
+    <div class="card-body">
+        <form method="post">
+            {% csrf_token %}
+            <div class="mb-3">
+                <label class="form-label">Patient</label>
+                <p class="form-control-static"><strong>{{ patient.nom }} {{ patient.prenom }}</strong> - {{ patient.age }} ans</p>
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label"><strong>Examens à effectuer</strong></label>
+                <div class="row">
+                    {% for examen in form.examens.field.queryset %}
+                    <div class="col-md-6">
+                        <div class="form-check">
+                            <input class="form-check-input examen-checkbox" type="checkbox" name="examens" value="{{ examen.id }}" id="examen_{{ examen.id }}" data-prix="{{ examen.prix }}">
+                            <label class="form-check-label" for="examen_{{ examen.id }}">
+                                {{ examen.nom }} - <strong>{{ examen.prix|floatformat:0 }} FCFA</strong>
+                            </label>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+
+            <div class="mb-3">
+                {{ form.statut_paiement.label_tag }}
+                {{ form.statut_paiement }}
+            </div>
+
+            <div class="alert alert-info">
+                <strong>Montant Total: <span id="montant-total">0</span> FCFA</strong>
+            </div>
+
+            <button type="submit" class="btn btn-primary">
+                <i class="bi bi-check-circle"></i> Créer le Dossier
+            </button>
+            <a href="{% url 'patient_detail' patient.pk %}" class="btn btn-secondary">
+                <i class="bi bi-x-circle"></i> Annuler
+            </a>
+        </form>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const checkboxes = document.querySelectorAll('.examen-checkbox');
+    const montantTotal = document.getElementById('montant-total');
+    
+    checkboxes.forEach(checkbox => {
+        checkbox.addEventListener('change', function() {
+            let total = 0;
+            checkboxes.forEach(cb => {
+                if (cb.checked) {
+                    total += parseFloat(cb.dataset.prix);
+                }
+            });
+            montantTotal.textContent = total.toFixed(0).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+        });
+    });
+});
+</script>
+{% endblock %}
