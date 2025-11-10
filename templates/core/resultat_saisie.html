@@ -1,4 +1,513 @@
 {% extends 'base.html' %}
+
+{% block title %}Saisie des Résultats - Dossier {{ dossier.numero }}{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h1 class="h3 mb-0">
+            <i class="bi bi-clipboard-data text-primary me-2"></i>
+            Saisie des Résultats
+        </h1>
+        <div class="btn-group">
+            <a href="{% url 'dossier_detail' dossier.pk %}" class="btn btn-secondary">
+                <i class="bi bi-arrow-left me-2"></i>Retour
+            </a>
+            {% if peut_valider %}
+            <button type="button" class="btn btn-success" data-bs-toggle="modal" data-bs-target="#validerToutModal">
+                <i class="bi bi-check-all me-2"></i>Tout valider
+            </button>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Informations dossier -->
+    <div class="card mb-4">
+        <div class="card-body">
+            <div class="row">
+                <div class="col-md-3"><strong>Dossier:</strong> {{ dossier.numero }}</div>
+                <div class="col-md-3"><strong>Patient:</strong> {{ dossier.patient.prenom }} {{ dossier.patient.nom }}</div>
+                <div class="col-md-3">
+                    <strong>Statut:</strong> 
+                    <span class="badge bg-{% if dossier.statut == 'termine' %}success{% else %}warning{% endif %}">
+                        {{ dossier.get_statut_display }}
+                    </span>
+                </div>
+                <div class="col-md-3"><strong>Examens:</strong> {{ dossier.examens.count }}</div>
+            </div>
+        </div>
+    </div>
+
+    <form method="post" id="resultatForm">
+        {% csrf_token %}
+        
+        {% for categorie in categories %}
+        <div class="card mb-4">
+            <div class="card-header bg-light">
+                <h5 class="mb-0">{{ categorie.nom|upper }}</h5>
+            </div>
+            <div class="card-body">
+                {% for resultat in resultats %}
+                    {% if resultat.examen.categorie == categorie %}
+                    <div class="mb-4 p-3 border rounded {% if resultat.valide %}bg-light{% endif %}">
+                        <!-- En-tête de l'examen -->
+                        <div class="d-flex justify-content-between align-items-center mb-3">
+                            <h6 class="mb-0">
+                                <i class="bi bi-clipboard-check me-2"></i>
+                                {{ resultat.examen.nom }}
+                                {% if resultat.examen.code %}
+                                <small class="text-muted">({{ resultat.examen.code }})</small>
+                                {% endif %}
+                            </h6>
+                            {% if resultat.valide %}
+                            <span class="badge bg-success">
+                                <i class="bi bi-check-lg me-1"></i>Validé
+                            </span>
+                            {% endif %}
+                        </div>
+
+                        <!-- Sous-éléments -->
+                        {% if resultat.sous_resultats.all %}
+                        <div class="table-responsive">
+                            <table class="table table-sm table-bordered">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th style="width: 30%">Paramètre</th>
+                                        <th style="width: 20%">Résultat</th>
+                                        <th style="width: 15%">Unité</th>
+                                        <th style="width: 25%">Valeurs de référence</th>
+                                        <th style="width: 10%">Statut</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for sous_resultat in resultat.sous_resultats.all %}
+                                    <tr class="{% if not sous_resultat.normal and sous_resultat.valeur %}table-warning{% endif %}">
+                                        <td>
+                                            <strong>{{ sous_resultat.sous_element.nom }}</strong>
+                                            {% if sous_resultat.sous_element.code %}
+                                            <br><small class="text-muted">{{ sous_resultat.sous_element.code }}</small>
+                                            {% endif %}
+                                        </td>
+                                        <td>
+                                            {% if resultat.valide %}
+                                            <span class="fw-bold">{{ sous_resultat.valeur|default:"-" }}</span>
+                                            {% else %}
+                                            <input type="text" 
+                                                   name="sous_valeur_{{ sous_resultat.id }}" 
+                                                   value="{{ sous_resultat.valeur }}"
+                                                   class="form-control form-control-sm"
+                                                   placeholder="Résultat">
+                                            {% endif %}
+                                        </td>
+                                        <td class="text-muted">
+                                            {{ sous_resultat.sous_element.unite_mesure|default:"-" }}
+                                        </td>
+                                        <td class="text-muted small">
+                                            {% if sous_resultat.sous_element.valeur_min is not None and sous_resultat.sous_element.valeur_max is not None %}
+                                            {{ sous_resultat.sous_element.valeur_min }} - {{ sous_resultat.sous_element.valeur_max }}
+                                            {% else %}
+                                            -
+                                            {% endif %}
+                                        </td>
+                                        <td class="text-center">
+                                            {% if sous_resultat.valeur %}
+                                                {% if sous_resultat.normal %}
+                                                <i class="bi bi-check-circle text-success" title="Normal"></i>
+                                                {% else %}
+                                                <i class="bi bi-exclamation-triangle text-warning" title="Hors normes"></i>
+                                                {% endif %}
+                                            {% else %}
+                                                <i class="bi bi-dash-circle text-muted" title="Non saisi"></i>
+                                            {% endif %}
+                                        </td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                        {% else %}
+                        <!-- Examen simple sans sous-éléments -->
+                        <div class="row">
+                            <div class="col-md-8">
+                                <textarea name="valeur_{{ resultat.id }}" 
+                                          class="form-control" 
+                                          rows="3"
+                                          placeholder="Saisir le résultat..."
+                                          {% if resultat.valide %}readonly{% endif %}>{{ resultat.valeur }}</textarea>
+                            </div>
+                            <div class="col-md-4">
+                                {% if not resultat.valide %}
+                                <button type="submit" name="valider_{{ resultat.id }}" class="btn btn-success w-100 mb-2">
+                                    <i class="bi bi-check-lg me-1"></i>Valider
+                                </button>
+                                {% endif %}
+                            </div>
+                        </div>
+                        {% endif %}
+
+                        <!-- Commentaire -->
+                        <div class="mt-3">
+                            <textarea name="commentaire_{{ resultat.id }}" 
+                                      class="form-control form-control-sm" 
+                                      rows="2"
+                                      placeholder="Commentaire optionnel..."
+                                      {% if resultat.valide %}readonly{% endif %}>{{ resultat.commentaire }}</textarea>
+                        </div>
+                    </div>
+                    {% endif %}
+                {% endfor %}
+            </div>
+        </div>
+        {% endfor %}
+
+        <div class="d-flex justify-content-between">
+            <a href="{% url 'dossier_detail' dossier.pk %}" class="btn btn-secondary">
+                <i class="bi bi-arrow-left me-2"></i>Retour
+            </a>
+            <button type="submit" name="sauvegarder" class="btn btn-primary">
+                <i class="bi bi-save me-2"></i>Sauvegarder
+            </button>
+        </div>
+    </form>
+</div>
+
+<!-- Modal Validation - CORRECTION : le bouton doit être dans le formulaire -->
+{% if peut_valider %}
+<div class="modal fade" id="validerToutModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header bg-warning text-dark">
+                <h5 class="modal-title">Validation de tous les résultats</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <p>Êtes-vous sûr de vouloir valider <strong>tous les résultats</strong> de ce dossier ?</p>
+                <div class="alert alert-info">
+                    <i class="bi bi-info-circle me-2"></i>
+                    Cette action marquera le dossier comme terminé.
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Annuler</button>
+                <!-- CORRECTION : Ce bouton doit soumettre le formulaire avec le name "valider_tout" -->
+                <button type="submit" form="resultatForm" name="valider_tout" class="btn btn-success" onclick="document.getElementById('validerToutModal').classList.remove('show');">
+                    <i class="bi bi-check-all me-2"></i>Tout valider
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Vérification avant validation totale
+    const validerToutBtn = document.querySelector('button[name="valider_tout"]');
+    if (validerToutBtn) {
+        validerToutBtn.addEventListener('click', function(e) {
+            // Vérifier s'il y a des résultats non saisis
+            const inputsVides = document.querySelectorAll('input[type="text"][name^="sous_valeur_"]:not([readonly])');
+            let nonRemplis = 0;
+            
+            inputsVides.forEach(input => {
+                if (!input.value.trim()) {
+                    nonRemplis++;
+                }
+            });
+            
+            if (nonRemplis > 0) {
+                if (!confirm(`Attention : ${nonRemplis} champ(s) ne sont pas remplis. Voulez-vous vraiment tout valider ?`)) {
+                    e.preventDefault();
+                }
+            }
+        });
+    }
+    
+    // Indicateur de modification
+    const form = document.getElementById('resultatForm');
+    const inputs = form.querySelectorAll('input, textarea');
+    let modifie = false;
+    
+    inputs.forEach(input => {
+        input.addEventListener('input', function() {
+            if (!modifie) {
+                modifie = true;
+                const saveBtn = document.querySelector('button[name="sauvegarder"]');
+                if (saveBtn) {
+                    saveBtn.innerHTML = '<i class="bi bi-save me-2"></i>Sauvegarder •';
+                    saveBtn.classList.add('btn-warning');
+                }
+            }
+        });
+    });
+});
+</script>
+{% endblock %}
+{% comment %} {% extends 'base.html' %}
+{% load crispy_forms_tags %}
+
+{% block title %}Saisie des Résultats - Dossier {{ dossier.numero }}{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <!-- En-tête -->
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h1 class="h3 mb-0">
+            <i class="bi bi-clipboard-data text-primary me-2"></i>
+            Saisie des Résultats
+        </h1>
+        <div class="btn-group">
+            <a href="{% url 'dossier_detail' dossier.pk %}" class="btn btn-secondary">
+                <i class="bi bi-arrow-left me-2"></i>
+                Retour au dossier
+            </a>
+            {% if peut_valider and dossier.resultats.count > 0 %}
+            <button type="button" class="btn btn-success" data-bs-toggle="modal" data-bs-target="#validerToutModal">
+                <i class="bi bi-check-all me-2"></i>
+                Tout valider
+            </button>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Informations dossier -->
+    <div class="card mb-4">
+        <div class="card-body">
+            <div class="row">
+                <div class="col-md-3">
+                    <strong>Dossier:</strong> {{ dossier.numero }}
+                </div>
+                <div class="col-md-3">
+                    <strong>Patient:</strong> {{ dossier.patient.prenom }} {{ dossier.patient.nom }}
+                </div>
+                <div class="col-md-3">
+                    <strong>Statut:</strong> 
+                    <span class="badge bg-{% if dossier.statut == 'termine' %}success{% elif dossier.statut == 'en_cours' %}warning{% else %}secondary{% endif %}">
+                        {{ dossier.get_statut_display }}
+                    </span>
+                </div>
+                <div class="col-md-3">
+                    <strong>Examens:</strong> {{ dossier.examens.count }}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <form method="post">
+        {% csrf_token %}
+        
+        {% for categorie in categories %}
+        <div class="card mb-4">
+            <div class="card-header bg-light">
+                <h5 class="mb-0">
+                    <i class="bi bi-tags me-2"></i>
+                    {{ categorie.nom|upper }}
+                </h5>
+            </div>
+            <div class="card-body">
+                {% for resultat in resultats %}
+                    {% if resultat.examen.categorie == categorie %}
+                    <div class="row border-bottom pb-3 mb-3 {% if resultat.valide %}bg-light rounded p-3{% endif %}">
+                        <div class="col-md-4">
+                            <label class="fw-bold">
+                                {{ resultat.examen.nom }}
+                                {% if resultat.examen.code %}
+                                <small class="text-muted">({{ resultat.examen.code }})</small>
+                                {% endif %}
+                            </label>
+                            
+                            {% if resultat.examen.unite_mesure %}
+                            <div class="small text-muted">Unité: {{ resultat.examen.unite_mesure }}</div>
+                            {% endif %}
+                            
+                            {% if resultat.examen.valeur_min is not None and resultat.examen.valeur_max is not None %}
+                            <div class="small text-muted">
+                                Normes: {{ resultat.examen.valeur_min }} - {{ resultat.examen.valeur_max }}
+                            </div>
+                            {% endif %}
+                            
+                            {% if resultat.valide %}
+                            <div class="mt-2">
+                                <span class="badge bg-success">
+                                    <i class="bi bi-check-lg me-1"></i>
+                                    Validé le {{ resultat.date_validation|date:"d/m/Y H:i" }}
+                                </span>
+                                {% if resultat.valide_par %}
+                                <div class="small text-muted">par {{ resultat.valide_par.get_full_name }}</div>
+                                {% endif %}
+                            </div>
+                            {% endif %}
+                        </div>
+                        
+                        <div class="col-md-4">
+                            <div class="mb-2">
+                                <label class="form-label small fw-bold">Résultat</label>
+                                <input type="text" 
+                                       name="valeur_{{ resultat.id }}" 
+                                       value="{{ resultat.valeur }}"
+                                       class="form-control form-control-sm"
+                                       placeholder="Saisir le résultat..."
+                                       {% if resultat.valide %}readonly{% endif %}>
+                            </div>
+                            
+                            <div>
+                                <label class="form-label small fw-bold">Commentaire</label>
+                                <textarea name="commentaire_{{ resultat.id }}" 
+                                          class="form-control form-control-sm" 
+                                          rows="2"
+                                          placeholder="Commentaire optionnel..."
+                                          {% if resultat.valide %}readonly{% endif %}>{{ resultat.commentaire }}</textarea>
+                            </div>
+                        </div>
+                        
+                        <div class="col-md-4">
+                            <div class="d-flex flex-column h-100 justify-content-between">
+                                {% if not resultat.valide %}
+                                <div class="mb-2">
+                                    <small class="text-muted">
+                                        Saisi le: {{ resultat.date_saisie|date:"d/m/Y H:i" }}
+                                    </small>
+                                    {% if resultat.saisi_par %}
+                                    <br>
+                                    <small class="text-muted">
+                                        par: {{ resultat.saisi_par.get_full_name }}
+                                    </small>
+                                    {% endif %}
+                                </div>
+                                
+                                <div class="mt-auto">
+                                    <button type="submit" 
+                                            name="valider_{{ resultat.id }}" 
+                                            class="btn btn-success btn-sm w-100"
+                                            onclick="return confirm('Valider ce résultat ?')">
+                                        <i class="bi bi-check-lg me-1"></i>
+                                        Valider
+                                    </button>
+                                </div>
+                                {% else %}
+                                <div class="text-center">
+                                    <i class="bi bi-check-circle-fill text-success display-6"></i>
+                                    <div class="mt-2">
+                                        <small class="text-success fw-bold">Validé</small>
+                                    </div>
+                                </div>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+                    {% endif %}
+                {% endfor %}
+            </div>
+        </div>
+        {% endfor %}
+
+        <div class="d-flex justify-content-between">
+            <a href="{% url 'dossier_detail' dossier.pk %}" class="btn btn-secondary">
+                <i class="bi bi-arrow-left me-2"></i>
+                Retour
+            </a>
+            
+            <div>
+                <button type="submit" name="sauvegarder" class="btn btn-primary">
+                    <i class="bi bi-save me-2"></i>
+                    Sauvegarder les modifications
+                </button>
+            </div>
+        </div>
+    </form>
+</div>
+
+<!-- Modal Validation de tous les résultats -->
+{% if peut_valider %}
+<div class="modal fade" id="validerToutModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header bg-warning text-dark">
+                <h5 class="modal-title">
+                    <i class="bi bi-check-all me-2"></i>
+                    Validation de tous les résultats
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <p>Êtes-vous sûr de vouloir valider <strong>tous les résultats</strong> de ce dossier ?</p>
+                <div class="alert alert-info">
+                    <i class="bi bi-info-circle me-2"></i>
+                    Cette action marquera le dossier comme <strong>terminé</strong> et générera le rapport définitif.
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Annuler</button>
+                <form method="post" class="d-inline">
+                    {% csrf_token %}
+                    <button type="submit" name="valider_tout" class="btn btn-success">
+                        <i class="bi bi-check-all me-2"></i>
+                        Tout valider
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<style>
+.border-bottom {
+    border-color: #e9ecef !important;
+}
+
+.form-control:read-only {
+    background-color: #f8f9fa;
+    border-color: #e9ecef;
+}
+
+.card-header.bg-light {
+    background-color: #f8f9fa !important;
+    border-bottom: 1px solid #dee2e6;
+}
+</style>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Auto-save indication
+    const inputs = document.querySelectorAll('input, textarea');
+    inputs.forEach(input => {
+        input.addEventListener('input', function() {
+            if (!this.readOnly) {
+                const saveButton = document.querySelector('button[name="sauvegarder"]');
+                if (saveButton) {
+                    saveButton.innerHTML = '<i class="bi bi-save me-2"></i> Sauvegarder les modifications •';
+                    saveButton.classList.add('btn-warning');
+                    saveButton.classList.remove('btn-primary');
+                    
+                    // Revert after 2 seconds
+                    setTimeout(() => {
+                        saveButton.innerHTML = '<i class="bi bi-save me-2"></i> Sauvegarder les modifications';
+                        saveButton.classList.remove('btn-warning');
+                        saveButton.classList.add('btn-primary');
+                    }, 2000);
+                }
+            }
+        });
+    });
+
+    // Confirmation for individual validation
+    const validateButtons = document.querySelectorAll('button[name^="valider_"]');
+    validateButtons.forEach(button => {
+        button.addEventListener('click', function(e) {
+            if (!confirm('Êtes-vous sûr de vouloir valider ce résultat ? Cette action est définitive.')) {
+                e.preventDefault();
+            }
+        });
+    });
+});
+</script>
+{% endblock %} {% endcomment %}
+
+
+
+
+{% comment %} {% extends 'base.html' %}
 {% load custom_filters %}
 
 {% block title %}Saisie des Résultats{% endblock %}
@@ -55,4 +564,4 @@
 <a href="{% url 'dossier_detail' dossier.pk %}" class="btn btn-secondary">
     <i class="bi bi-arrow-left"></i> Retour au Dossier
 </a>
-{% endblock %}
+{% endblock %} {% endcomment %}

@@ -20,6 +20,27 @@ class UserProfile(models.Model):
         verbose_name = "Profil Utilisateur"
         verbose_name_plural = "Profils Utilisateurs"
 
+class CabinetConfiguration(models.Model):
+    nom_cabinet = models.CharField(max_length=200, default="LABORATOIRE BÉTHANIE")
+    slogan = models.CharField(max_length=300, default="ANALYSES BIOMÉDICALES - BILAN DE SANTÉ")
+    telephone = models.CharField(max_length=100, default="673 026 232 / 691 890 791")
+    email = models.EmailField(default="laboratoirebethaniesant@gmail.com")
+    adresse = models.TextField(default="Meilen Mini Ferme, Immeuble face quincaillerie FOKOU")
+    numero_agrement = models.CharField(max_length=100, default="M0216124971632")
+    rc = models.CharField(max_length=100, default="RC/YA0/2016/B/212")
+    logo = models.ImageField(upload_to='config/', blank=True, null=True)
+    horaires = models.CharField(max_length=100, default="OUVERT 24H/24")
+    medecin_responsable = models.CharField(max_length=100, default="Dr DONCTSA JACQUELINE")
+    titre_medecin = models.CharField(max_length=100, default="Médecin Biologiste")
+    texte_legal = models.TextField(default="Conformément aux textes en vigueur...")
+    texte_bon_retablissement = models.TextField(default="L'équipe du Laboratoire Béthanie vous souhaite un bon rétablissement")
+    actif = models.BooleanField(default=True)
+    
+    class Meta:
+        verbose_name = "Configuration du Laboratoire"
+    
+    def __str__(self):
+        return self.nom_cabinet
 
 class Patient(models.Model):
     SEXE_CHOICES = [
@@ -37,7 +58,7 @@ class Patient(models.Model):
     date_creation = models.DateTimeField(auto_now_add=True)
     
     def __str__(self):
-        return f"{self.nom} {self.prenom}"
+        return f"{self.prenom} {self.nom}"
     
     @property
     def age(self):
@@ -49,23 +70,25 @@ class Patient(models.Model):
         verbose_name_plural = "Patients"
         ordering = ['-date_creation']
 
-
 class CategorieExamen(models.Model):
-    nom = models.CharField(max_length=100, unique=True)
-    description = models.TextField(blank=True, null=True)
+    nom = models.CharField(max_length=100)
+    ordre = models.IntegerField(default=0)
+    
+    class Meta:
+        ordering = ['ordre']
+        verbose_name = "Catégorie d'Examen"
+        verbose_name_plural = "Catégories d'Examens"
     
     def __str__(self):
         return self.nom
-    
-    class Meta:
-        verbose_name = "Catégorie d'Examen"
-        verbose_name_plural = "Catégories d'Examens"
-
 
 class Examen(models.Model):
-    code = models.CharField(max_length=20, unique=True)
+    code = models.CharField(max_length=20)
     nom = models.CharField(max_length=200)
-    categorie = models.ForeignKey(CategorieExamen, on_delete=models.SET_NULL, null=True, related_name='examens')
+    categorie = models.ForeignKey(CategorieExamen, on_delete=models.CASCADE, related_name='examens')  # AJOUTEZ related_name
+    unite_mesure = models.CharField(max_length=50, blank=True)
+    valeur_min = models.FloatField(null=True, blank=True)
+    valeur_max = models.FloatField(null=True, blank=True)
     prix = models.DecimalField(max_digits=10, decimal_places=2)
     description = models.TextField(blank=True, null=True)
     actif = models.BooleanField(default=True)
@@ -76,8 +99,7 @@ class Examen(models.Model):
     class Meta:
         verbose_name = "Examen"
         verbose_name_plural = "Examens"
-        ordering = ['code']
-
+        ordering = ['categorie__ordre', 'code']
 
 class Dossier(models.Model):
     STATUT_CHOICES = [
@@ -91,18 +113,19 @@ class Dossier(models.Model):
         ('en_attente', 'En attente'),
     ]
     
-    numero = models.CharField(max_length=50, unique=True, editable=False)
+    numero = models.CharField(max_length=50, unique=True)
     patient = models.ForeignKey(Patient, on_delete=models.CASCADE, related_name='dossiers')
     examens = models.ManyToManyField(Examen, related_name='dossiers')
+    date_creation = models.DateTimeField(auto_now_add=True)
+    date_prelevement = models.DateTimeField(null=True, blank=True)
+    medecin_prescripteur = models.CharField(max_length=100, blank=True)
     statut = models.CharField(max_length=20, choices=STATUT_CHOICES, default='enregistre')
     statut_paiement = models.CharField(max_length=20, choices=STATUT_PAIEMENT_CHOICES, default='en_attente')
     montant_total = models.DecimalField(max_digits=10, decimal_places=2, default=0)
-    date_creation = models.DateTimeField(auto_now_add=True)
     cree_par = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, related_name='dossiers_crees')
-    
+    montant_paye = models.DecimalField(max_digits=10, decimal_places=2, default=0)
     def save(self, *args, **kwargs):
         if not self.numero:
-            from django.utils import timezone
             now = timezone.now()
             prefix = now.strftime('%Y%m%d')
             last_dossier = Dossier.objects.filter(numero__startswith=prefix).order_by('-numero').first()
@@ -112,6 +135,7 @@ class Dossier(models.Model):
             else:
                 new_number = 1
             self.numero = f"{prefix}{new_number:04d}"
+        
         super().save(*args, **kwargs)
     
     def __str__(self):
@@ -122,12 +146,12 @@ class Dossier(models.Model):
         verbose_name_plural = "Dossiers"
         ordering = ['-date_creation']
 
-
 class Resultat(models.Model):
     dossier = models.ForeignKey(Dossier, on_delete=models.CASCADE, related_name='resultats')
     examen = models.ForeignKey(Examen, on_delete=models.CASCADE)
     valeur = models.TextField()
     commentaire = models.TextField(blank=True, null=True)
+    normal = models.BooleanField(default=True)
     valide = models.BooleanField(default=False)
     date_saisie = models.DateTimeField(auto_now_add=True)
     saisi_par = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, related_name='resultats_saisis')
@@ -142,3 +166,41 @@ class Resultat(models.Model):
         verbose_name_plural = "Résultats"
         unique_together = ['dossier', 'examen']
 
+class SousElementExamen(models.Model):
+    """Sous-éléments pour les examens complexes comme la NFS"""
+    examen_parent = models.ForeignKey(Examen, on_delete=models.CASCADE, related_name='sous_elements')
+    nom = models.CharField(max_length=200)
+    code = models.CharField(max_length=20, blank=True)
+    unite_mesure = models.CharField(max_length=50, blank=True)
+    valeur_min = models.FloatField(null=True, blank=True)
+    valeur_max = models.FloatField(null=True, blank=True)
+    ordre = models.IntegerField(default=0)
+    
+    class Meta:
+        ordering = ['ordre']
+        verbose_name = "Sous-élément d'examen"
+        verbose_name_plural = "Sous-éléments d'examen"
+    
+    def __str__(self):
+        return f"{self.examen_parent.code} - {self.nom}"
+
+class ResultatSousElement(models.Model):
+    """Résultats pour les sous-éléments"""
+    resultat_parent = models.ForeignKey(Resultat, on_delete=models.CASCADE, related_name='sous_resultats')
+    sous_element = models.ForeignKey(SousElementExamen, on_delete=models.CASCADE)
+    valeur = models.CharField(max_length=50, blank=True)
+    normal = models.BooleanField(default=True)
+    
+    class Meta:
+        unique_together = ['resultat_parent', 'sous_element']
+        verbose_name = "Résultat de sous-élément"
+        verbose_name_plural = "Résultats de sous-éléments"
+    
+    def __str__(self):
+        return f"{self.sous_element.nom}: {self.valeur}"
+    
+def get_configuration_active():
+    try:
+        return CabinetConfiguration.objects.get(actif=True)
+    except CabinetConfiguration.DoesNotExist:
+        return CabinetConfiguration.objects.create(actif=True)

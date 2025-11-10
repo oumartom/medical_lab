@@ -1,0 +1,59 @@
+{% extends 'base.html' %}
+{% load crispy_forms_tags %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-10">
+        <div class="card">
+            <div class="card-header bg-primary text-white">
+                <h4 class="mb-0">
+                    <i class="bi bi-file-earmark-text"></i>
+                    {% if form.instance.pk %}Modifier{% else %}Créer{% endif %} un Template
+                </h4>
+            </div>
+            <div class="card-body">
+                <form method="post">
+                    {% csrf_token %}
+                    
+                    <div class="row">
+                        <div class="col-md-6">
+                            {{ form.nom|as_crispy_field }}
+                        </div>
+                        <div class="col-md-6">
+                            {{ form.type_template|as_crispy_field }}
+                        </div>
+                    </div>
+                    
+                    {{ form.variables_disponibles|as_crispy_field }}
+                    <div class="alert alert-info">
+                        <small>
+                            <strong>Variables disponibles selon le type:</strong><br>
+                            <strong>Rapport:</strong> {patient_nom}, {patient_age}, {date_analyse}, {resultats}, {cabinet_nom}, {medecin}, {qr_code}<br>
+                            <strong>Facture:</strong> {numero_facture}, {date_facture}, {patient_nom}, {montant_total}, {cabinet_nom}, {qr_code}<br>
+                            <strong>Ordonnance:</strong> {patient_nom}, {date_ordonnance}, {medicaments}, {medecin}, {qr_code}
+                        </small>
+                    </div>
+                    
+                    {{ form.contenu_html|as_crispy_field }}
+                    <div class="alert alert-warning">
+                        <small>Utilisez les variables entre { } pour insérer des données dynamiques.</small>
+                    </div>
+                    
+                    {{ form.actif|as_crispy_field }}
+                    
+                    <div class="mt-4">
+                        <button type="submit" class="btn btn-success">
+                            <i class="bi bi-check-lg"></i>
+                            {% if form.instance.pk %}Modifier{% else %}Créer{% endif %} le Template
+                        </button>
+                        <a href="{% url 'template_list' %}" class="btn btn-secondary">
+                            <i class="bi bi-arrow-left"></i>
+                            Retour
+                        </a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

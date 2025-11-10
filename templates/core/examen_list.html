@@ -1,56 +1,247 @@
 {% extends 'base.html' %}
 
-{% block title %}Liste des Examens{% endblock %}
+{% block title %}Catalogue des Examens - {{ config.nom_cabinet }}{% endblock %}
 
 {% block content %}
-<div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
-    <h1 class="h2"><i class="bi bi-clipboard-pulse"></i> Catalogue des Examens</h1>
-</div>
-
-{% for categorie in categories %}
-<div class="card mb-3">
-    <div class="card-header">
-        <h5 class="mb-0">{{ categorie.nom }}</h5>
-        {% if categorie.description %}<small class="text-muted">{{ categorie.description }}</small>{% endif %}
+<div class="container-fluid">
+    <!-- En-tête -->
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h1 class="h3 mb-0">
+            <i class="bi bi-clipboard-pulse text-primary me-2"></i>
+            Catalogue des Examens
+        </h1>
+        {% if user.is_staff or user.is_superuser %}
+        <a href="/admin/core/examen/add/" class="btn btn-primary" target="_blank">
+            <i class="bi bi-plus-circle me-2"></i>
+            Nouvel examen
+        </a>
+        {% endif %}
     </div>
-    <div class="card-body">
-        <div class="table-responsive">
-            <table class="table">
-                <thead>
-                    <tr>
-                        <th>Code</th>
-                        <th>Examen</th>
-                        <th>Prix</th>
-                        <th>Statut</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for examen in categorie.examens.all %}
-                    <tr>
-                        <td>{{ examen.code }}</td>
-                        <td>{{ examen.nom }}</td>
-                        <td>{{ examen.prix|floatformat:0 }} FCFA</td>
-                        <td>
-                            {% if examen.actif %}
-                                <span class="badge bg-success">Actif</span>
-                            {% else %}
-                                <span class="badge bg-secondary">Inactif</span>
+
+    <!-- Catalogue par catégories -->
+    {% for item in categories_with_exams %}
+    <div class="card mb-4">
+        <div class="card-header bg-secondary text-white">
+            <h5 class="mb-0">
+                <i class="bi bi-tags me-2"></i>
+                {{ item.categorie.nom }}
+            </h5>
+        </div>
+        <div class="card-body">
+            {% if item.examens %}
+            <div class="row">
+                {% for examen in item.examens %}
+                <div class="col-md-6 col-lg-4 mb-3">
+                    <div class="card h-100 border {% if not examen.actif %}border-warning{% endif %}">
+                        <div class="card-body">
+                            <div class="d-flex justify-content-between align-items-start mb-2">
+                                <h6 class="card-title mb-0">{{ examen.nom }}</h6>
+                                {% if not examen.actif %}
+                                <span class="badge bg-warning">Inactif</span>
+                                {% endif %}
+                            </div>
+                            
+                            <div class="mb-2">
+                                <small class="text-muted">Code: {{ examen.code }}</small>
+                            </div>
+                            
+                            {% if examen.description %}
+                            <p class="card-text small text-muted">{{ examen.description|truncatewords:20 }}</p>
                             {% endif %}
-                        </td>
-                    </tr>
-                    {% empty %}
-                    <tr>
-                        <td colspan="4" class="text-muted">Aucun examen dans cette catégorie</td>
-                    </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
+                            
+                            <div class="d-flex justify-content-between align-items-center">
+                                <span class="fw-bold text-primary">{{ examen.prix|floatformat:0 }} FCFA</span>
+                                
+                                {% if examen.unite_mesure %}
+                                <small class="text-muted">{{ examen.unite_mesure }}</small>
+                                {% endif %}
+                            </div>
+                            
+                            {% if examen.valeur_min is not None and examen.valeur_max is not None %}
+                            <div class="mt-2">
+                                <small class="text-muted">
+                                    Normes: {{ examen.valeur_min }} - {{ examen.valeur_max }}
+                                </small>
+                            </div>
+                            {% endif %}
+                        </div>
+                        
+                        {% if user.is_staff or user.is_superuser %}
+                        <div class="card-footer bg-transparent">
+                            <div class="btn-group w-100">
+                                <a href="/admin/core/examen/{{ examen.id }}/change/" 
+                                   class="btn btn-outline-warning btn-sm" target="_blank">
+                                    <i class="bi bi-pencil"></i>
+                                </a>
+                                <a href="/admin/core/examen/{{ examen.id }}/delete/" 
+                                   class="btn btn-outline-danger btn-sm" target="_blank">
+                                    <i class="bi bi-trash"></i>
+                                </a>
+                            </div>
+                        </div>
+                        {% endif %}
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+            {% else %}
+            <div class="text-center py-4">
+                <i class="bi bi-inbox display-4 text-muted"></i>
+                <h5 class="mt-3 text-muted">Aucun examen dans cette catégorie</h5>
+                {% if user.is_staff or user.is_superuser %}
+                <a href="/admin/core/examen/add/" class="btn btn-primary btn-sm" target="_blank">
+                    <i class="bi bi-plus-circle me-2"></i>
+                    Ajouter un examen
+                </a>
+                {% endif %}
+            </div>
+            {% endif %}
         </div>
     </div>
+    {% empty %}
+    <div class="card">
+        <div class="card-body text-center py-5">
+            <i class="bi bi-clipboard-x display-1 text-muted"></i>
+            <h5 class="mt-3 text-muted">Aucune catégorie d'examen</h5>
+            <p class="text-muted">Le catalogue d'examens n'a pas encore été configuré.</p>
+            {% if user.is_staff or user.is_superuser %}
+            <a href="/admin/core/categorieexamen/add/" class="btn btn-primary me-2" target="_blank">
+                <i class="bi bi-plus-circle me-2"></i>
+                Ajouter une catégorie
+            </a>
+            <a href="/admin/core/examen/add/" class="btn btn-success" target="_blank">
+                <i class="bi bi-plus-circle me-2"></i>
+                Ajouter un examen
+            </a>
+            {% endif %}
+        </div>
+    </div>
+    {% endfor %}
+
+    <!-- Statistiques -->
+    {% comment %} <div class="row mt-4">
+        <div class="col-md-3">
+            <div class="card text-center">
+                <div class="card-body">
+                    <h3 class="text-primary">{{ categories_with_exams|length }}</h3>
+                    <small class="text-muted">Catégories</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card text-center">
+                <div class="card-body">
+                    <h3 class="text-success">
+                        {% with total=0 %}
+                            {% for item in categories_with_exams %}
+                                {% with item.examens|length as count %}
+                                    {{ total|add:count }}
+                                {% endwith %}
+                            {% endfor %}
+                        {% endwith %}
+                    </h3>
+                    <small class="text-muted">Examens total</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card text-center">
+                <div class="card-body">
+                    <h3 class="text-warning">
+                        {% with actifs=0 %}
+                            {% for item in categories_with_exams %}
+                                {% for examen in item.examens %}
+                                    {% if examen.actif %}
+                                        {{ actifs|add:1 }}
+                                    {% endif %}
+                                {% endfor %}
+                            {% endfor %}
+                        {% endwith %}
+                    </h3>
+                    <small class="text-muted">Examens actifs</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card text-center">
+                <div class="card-body">
+                    <h3 class="text-info">
+                        {% with total_prix=0 count=0 %}
+                            {% for item in categories_with_exams %}
+                                {% for examen in item.examens %}
+                                    {% if examen.actif %}
+                                        {{ total_prix|add:examen.prix }}
+                                        {{ count|add:1 }}
+                                    {% endif %}
+                                {% endfor %}
+                            {% endfor %}
+                            {% if count > 0 %}
+                                {{ total_prix|floatformat:0 }}
+                            {% else %}
+                                0
+                            {% endif %}
+                        {% endwith %}
+                    </h3>
+                    <small class="text-muted">Prix moyen (FCFA)</small>
+                </div>
+            </div>
+        </div>
+    </div> {% endcomment %}
 </div>
-{% empty %}
-<div class="alert alert-info">
-    Aucune catégorie d'examen disponible. Utilisez l'interface d'administration pour en ajouter.
-</div>
-{% endfor %}
+
+<style>
+.card {
+    transition: transform 0.2s ease-in-out;
+}
+
+.card:hover {
+    transform: translateY(-2px);
+}
+
+.badge {
+    font-size: 0.7rem;
+}
+
+.card-hover {
+    transition: all 0.3s ease;
+}
+
+.card-hover:hover {
+    box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+    transform: translateY(-2px);
+}
+</style>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Animation pour les cartes d'examen
+    const examCards = document.querySelectorAll('.card.h-100');
+    examCards.forEach(card => {
+        card.classList.add('card-hover');
+    });
+
+    // Filtrage simple (optionnel)
+    const searchInput = document.createElement('input');
+    searchInput.type = 'text';
+    searchInput.placeholder = 'Rechercher un examen...';
+    searchInput.className = 'form-control mb-4';
+    searchInput.style.maxWidth = '300px';
+    
+    const header = document.querySelector('.d-flex.justify-content-between.align-items-center.mb-4');
+    header.parentNode.insertBefore(searchInput, header.nextSibling);
+
+    searchInput.addEventListener('input', function(e) {
+        const searchTerm = e.target.value.toLowerCase();
+        examCards.forEach(card => {
+            const examName = card.querySelector('.card-title').textContent.toLowerCase();
+            const examCode = card.querySelector('small.text-muted').textContent.toLowerCase();
+            if (examName.includes(searchTerm) || examCode.includes(searchTerm)) {
+                card.style.display = 'block';
+            } else {
+                card.style.display = 'none';
+            }
+        });
+    });
+});
+</script>
 {% endblock %}

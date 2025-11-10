@@ -1,25 +1,66 @@
 {% extends 'base.html' %}
 {% load crispy_forms_tags %}
 
-{% block title %}{{ title }}{% endblock %}
+{% block title %}{{ title }} - {{ config.nom_cabinet }}{% endblock %}
 
 {% block content %}
-<div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
-    <h1 class="h2"><i class="bi bi-person-plus"></i> {{ title }}</h1>
-</div>
+<div class="container-fluid">
+    <div class="row justify-content-center">
+        <div class="col-md-8">
+            <div class="card">
+                <div class="card-header bg-primary text-white">
+                    <h4 class="mb-0">
+                        <i class="bi bi-person-plus me-2"></i>
+                        {{ title }}
+                    </h4>
+                </div>
+                <div class="card-body">
+                    <form method="post" novalidate>
+                        {% csrf_token %}
+                        
+                        <div class="row">
+                            <div class="col-md-6">
+                                {{ form.prenom|as_crispy_field }}
+                            </div>
+                            <div class="col-md-6">
+                                {{ form.nom|as_crispy_field }}
+                            </div>
+                        </div>
 
-<div class="card">
-    <div class="card-body">
-        <form method="post">
-            {% csrf_token %}
-            {{ form|crispy }}
-            <button type="submit" class="btn btn-primary">
-                <i class="bi bi-check-circle"></i> Enregistrer
-            </button>
-            <a href="{% url 'patient_list' %}" class="btn btn-secondary">
-                <i class="bi bi-x-circle"></i> Annuler
-            </a>
-        </form>
+                        <div class="row">
+                            <div class="col-md-4">
+                                {{ form.sexe|as_crispy_field }}
+                            </div>
+                            <div class="col-md-4">
+                                {{ form.date_naissance|as_crispy_field }}
+                            </div>
+                            <div class="col-md-4">
+                                {{ form.telephone|as_crispy_field }}
+                            </div>
+                        </div>
+
+                        <div class="row">
+                            <div class="col-md-6">
+                                {{ form.email|as_crispy_field }}
+                            </div>
+                        </div>
+
+                        {{ form.adresse|as_crispy_field }}
+
+                        <div class="mt-4">
+                            <button type="submit" class="btn btn-success me-2">
+                                <i class="bi bi-check-lg me-2"></i>
+                                Enregistrer
+                            </button>
+                            <a href="{% url 'patient_list' %}" class="btn btn-secondary">
+                                <i class="bi bi-arrow-left me-2"></i>
+                                Annuler
+                            </a>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
     </div>
 </div>
 {% endblock %}

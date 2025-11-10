@@ -1,5 +1,153 @@
 {% extends 'base.html' %}
 
+{% block title %}Dossiers - {{ config.nom_cabinet }}{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <!-- En-tête -->
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h1 class="h3 mb-0">
+            <i class="bi bi-folder text-primary me-2"></i>
+            Gestion des Dossiers
+        </h1>
+    </div>
+
+    <!-- Filtres -->
+    <div class="card mb-4">
+        <div class="card-body">
+            <div class="row g-3">
+                <div class="col-md-3">
+                    <a href="{% url 'dossier_list' %}" 
+                       class="btn btn-outline-primary w-100 {% if not request.GET.statut %}active{% endif %}">
+                        Tous ({{ dossiers.count }})
+                    </a>
+                </div>
+                <div class="col-md-3">
+                    <a href="{% url 'dossier_list' %}?statut=enregistre" 
+                       class="btn btn-outline-secondary w-100 {% if request.GET.statut == 'enregistre' %}active{% endif %}">
+                        Enregistrés
+                    </a>
+                </div>
+                <div class="col-md-3">
+                    <a href="{% url 'dossier_list' %}?statut=en_cours" 
+                       class="btn btn-outline-warning w-100 {% if request.GET.statut == 'en_cours' %}active{% endif %}">
+                        En cours
+                    </a>
+                </div>
+                <div class="col-md-3">
+                    <a href="{% url 'dossier_list' %}?statut=termine" 
+                       class="btn btn-outline-success w-100 {% if request.GET.statut == 'termine' %}active{% endif %}">
+                        Terminés
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Liste des dossiers -->
+    <div class="card">
+        <div class="card-header bg-primary text-white">
+            <h6 class="mb-0">
+                <i class="bi bi-list-ul me-2"></i>
+                Liste des dossiers
+            </h6>
+        </div>
+        <div class="card-body">
+            {% if dossiers %}
+            <div class="table-responsive">
+                <table class="table table-hover">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Numéro</th>
+                            <th>Patient</th>
+                            <th>Date</th>
+                            <th>Statut</th>
+                            <th>Paiement</th>
+                            <th>Montant</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for dossier in dossiers %}
+                        <tr>
+                            <td>
+                                <strong>{{ dossier.numero }}</strong>
+                            </td>
+                            <td>
+                                {{ dossier.patient.prenom }} {{ dossier.patient.nom }}<br>
+                                <small class="text-muted">{{ dossier.patient.age }} ans</small>
+                            </td>
+                            <td>{{ dossier.date_creation|date:"d/m/Y H:i" }}</td>
+                            <td>
+                                <span class="badge 
+                                    {% if dossier.statut == 'termine' %}bg-success
+                                    {% elif dossier.statut == 'en_cours' %}bg-warning
+                                    {% else %}bg-secondary{% endif %}">
+                                    {{ dossier.get_statut_display }}
+                                </span>
+                            </td>
+                            <td>
+                                <span class="badge 
+                                    {% if dossier.statut_paiement == 'paye' %}bg-success
+                                    {% else %}bg-danger{% endif %}">
+                                    {{ dossier.get_statut_paiement_display }}
+                                </span>
+                            </td>
+                            <td>
+                                <strong>{{ dossier.montant_total|floatformat:0 }} FCFA</strong>
+                            </td>
+                            <td>
+                                <div class="btn-group btn-group-sm">
+                                    <a href="{% url 'dossier_detail' dossier.pk %}" 
+                                       class="btn btn-outline-primary" title="Détails">
+                                        <i class="bi bi-eye"></i>
+                                    </a>
+                                    {% if user.profile.role == 'admin' or user.profile.role == 'laborantin' %}
+                                    <a href="{% url 'resultat_saisie' dossier.pk %}" 
+                                       class="btn btn-outline-warning" title="Saisir résultats">
+                                        <i class="bi bi-pencil"></i>
+                                    </a>
+                                    {% endif %}
+                                    {% if dossier.statut == 'termine' %}
+                                    <a href="{% url 'generer_rapport' dossier.pk %}" 
+                                       class="btn btn-outline-success" title="Générer rapport">
+                                        <i class="bi bi-file-pdf"></i>
+                                    </a>
+                                    {% endif %}
+                                    <a href="{% url 'generer_facture' dossier.pk %}" 
+                                       class="btn btn-outline-info" title="Générer facture">
+                                        <i class="bi bi-receipt"></i>
+                                    </a>
+                                </div>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <div class="text-center py-5">
+                <i class="bi bi-folder-x display-1 text-muted"></i>
+                <h5 class="mt-3 text-muted">Aucun dossier trouvé</h5>
+                <p class="text-muted">
+                    {% if request.GET.statut %}
+                    Aucun dossier avec le statut "{{ request.GET.statut }}"
+                    {% else %}
+                    Aucun dossier n'a été créé pour le moment
+                    {% endif %}
+                </p>
+                <a href="{% url 'patient_list' %}" class="btn btn-primary">
+                    <i class="bi bi-person-plus me-2"></i>
+                    Créer un premier dossier
+                </a>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}
+{% comment %} {% extends 'base.html' %}
+
 {% block title %}Liste des Dossiers{% endblock %}
 
 {% block content %}
@@ -61,4 +209,4 @@
         </div>
     </div>
 </div>
-{% endblock %}
+{% endblock %} {% endcomment %}

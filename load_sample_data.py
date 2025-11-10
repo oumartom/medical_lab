@@ -1,54 +1,51 @@
-#!/usr/bin/env python
+# add_sample_data.py (à placer à la racine du projet)
 import os
 import django
+import random
+from datetime import date, timedelta
 
 os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'medical_lab.settings')
 django.setup()
 
-from core.models import CategorieExamen, Examen
+from django.contrib.auth.models import User, Group
+from core.models import UserProfile, CabinetConfiguration, Patient, CategorieExamen, Examen, Dossier, Resultat
 
-categories = [
-    {'nom': 'Hématologie', 'description': 'Analyses sanguines'},
-    {'nom': 'Biochimie', 'description': 'Analyses biochimiques'},
-    {'nom': 'Microbiologie', 'description': 'Analyses microbiologiques'},
-    {'nom': 'Sérologie', 'description': 'Tests sérologiques'},
-]
-
-examens = [
-    {'code': 'HEM001', 'nom': 'Numération Formule Sanguine (NFS)', 'categorie': 'Hématologie', 'prix': 5000},
-    {'code': 'HEM002', 'nom': 'Groupe sanguin', 'categorie': 'Hématologie', 'prix': 3000},
-    {'code': 'HEM003', 'nom': 'Taux d\'hémoglobine', 'categorie': 'Hématologie', 'prix': 2500},
-    {'code': 'BIO001', 'nom': 'Glycémie', 'categorie': 'Biochimie', 'prix': 2000},
-    {'code': 'BIO002', 'nom': 'Créatininémie', 'categorie': 'Biochimie', 'prix': 3000},
-    {'code': 'BIO003', 'nom': 'Transaminases (ASAT/ALAT)', 'categorie': 'Biochimie', 'prix': 4000},
-    {'code': 'BIO004', 'nom': 'Cholestérol total', 'categorie': 'Biochimie', 'prix': 3500},
-    {'code': 'MIC001', 'nom': 'ECBU (Examen Cytobactériologique des Urines)', 'categorie': 'Microbiologie', 'prix': 4500},
-    {'code': 'MIC002', 'nom': 'Coproculture', 'categorie': 'Microbiologie', 'prix': 5000},
-    {'code': 'SER001', 'nom': 'Test de grossesse', 'categorie': 'Sérologie', 'prix': 2500},
-    {'code': 'SER002', 'nom': 'VIH (Dépistage)', 'categorie': 'Sérologie', 'prix': 3000},
-    {'code': 'SER003', 'nom': 'Hépatite B (HBsAg)', 'categorie': 'Sérologie', 'prix': 5000},
-]
-
-for cat_data in categories:
-    cat, created = CategorieExamen.objects.get_or_create(
-        nom=cat_data['nom'],
-        defaults={'description': cat_data['description']}
-    )
+def create_sample_data():
+    print("🔧 Création des données de démonstration...")
+    
+    # Configuration de base
+    config, created = CabinetConfiguration.objects.get_or_create(actif=True)
     if created:
-        print(f"Catégorie créée: {cat.nom}")
+        print("✅ Configuration créée")
+    
+    # Créer quelques patients
+    patients_data = [
+        {'prenom': 'Test', 'nom': 'PATIENT', 'sexe': 'M', 'date_naissance': date(1990, 1, 1), 'telephone': '690000001'},
+        {'prenom': 'Demo', 'nom': 'USER', 'sexe': 'F', 'date_naissance': date(1985, 5, 15), 'telephone': '690000002'},
+    ]
+    
+    for data in patients_data:
+        patient, created = Patient.objects.get_or_create(telephone=data['telephone'], defaults=data)
+        if created:
+            print(f"✅ Patient {data['prenom']} {data['nom']} créé")
+    
+    # Créer un dossier de démonstration
+    if Patient.objects.exists() and Examen.objects.exists():
+        patient = Patient.objects.first()
+        examens = Examen.objects.filter(actif=True)[:3]
+        
+        dossier = Dossier.objects.create(
+            patient=patient,
+            medecin_prescripteur="Dr TEST",
+            statut='en_cours'
+        )
+        dossier.examens.set(examens)
+        dossier.montant_total = sum(e.prix for e in examens)
+        dossier.save()
+        
+        print(f"✅ Dossier de démonstration {dossier.numero} créé")
+    
+    print("🎉 Données de démonstration prêtes!")
 
-for exam_data in examens:
-    categorie = CategorieExamen.objects.get(nom=exam_data['categorie'])
-    exam, created = Examen.objects.get_or_create(
-        code=exam_data['code'],
-        defaults={
-            'nom': exam_data['nom'],
-            'categorie': categorie,
-            'prix': exam_data['prix'],
-            'actif': True
-        }
-    )
-    if created:
-        print(f"Examen créé: {exam.code} - {exam.nom}")
-
-print("\nDonnées d'exemple chargées avec succès!")
+if __name__ == "__main__":
+    create_sample_data()

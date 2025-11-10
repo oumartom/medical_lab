@@ -1,72 +1,210 @@
 {% extends 'base.html' %}
+{% load crispy_forms_tags %}
 
-{% block title %}{{ title }}{% endblock %}
+{% block title %}{{ title }} - {{ config.nom_cabinet }}{% endblock %}
 
 {% block content %}
-<div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
-    <h1 class="h2"><i class="bi bi-folder-plus"></i> {{ title }}</h1>
-</div>
-
-<div class="card">
-    <div class="card-body">
-        <form method="post">
-            {% csrf_token %}
-            <div class="mb-3">
-                <label class="form-label">Patient</label>
-                <p class="form-control-static"><strong>{{ patient.nom }} {{ patient.prenom }}</strong> - {{ patient.age }} ans</p>
-            </div>
-
-            <div class="mb-3">
-                <label class="form-label"><strong>Examens à effectuer</strong></label>
-                <div class="row">
-                    {% for examen in form.examens.field.queryset %}
-                    <div class="col-md-6">
-                        <div class="form-check">
-                            <input class="form-check-input examen-checkbox" type="checkbox" name="examens" value="{{ examen.id }}" id="examen_{{ examen.id }}" data-prix="{{ examen.prix }}">
-                            <label class="form-check-label" for="examen_{{ examen.id }}">
-                                {{ examen.nom }} - <strong>{{ examen.prix|floatformat:0 }} FCFA</strong>
-                            </label>
+<div class="container-fluid">
+    <div class="row justify-content-center">
+        <div class="col-md-10">
+            <div class="card">
+                <div class="card-header bg-primary text-white">
+                    <h4 class="mb-0">
+                        <i class="bi bi-folder-plus me-2"></i>
+                        {{ title }}
+                    </h4>
+                </div>
+                <div class="card-body">
+                    <!-- Informations patient -->
+                    <div class="alert alert-info">
+                        <div class="d-flex align-items-center">
+                            <i class="bi bi-person-circle me-3 fs-4"></i>
+                            <div>
+                                <h6 class="mb-1">{{ patient.prenom }} {{ patient.nom }}</h6>
+                                <small class="mb-0">
+                                    {{ patient.get_sexe_display }} - {{ patient.age }} ans - 
+                                    Tél: {{ patient.telephone }}
+                                </small>
+                            </div>
                         </div>
                     </div>
-                    {% endfor %}
+
+                    <form method="post" novalidate>
+                        {% csrf_token %}
+                        
+                        <div class="row mb-4">
+                            <div class="col-md-6">
+                                {{ form.medecin_prescripteur|as_crispy_field }}
+                            </div>
+                            <div class="col-md-6">
+                                {{ form.date_prelevement|as_crispy_field }}
+                            </div>
+                        </div>
+
+                        <!-- Sélection des examens -->
+                        <div class="card mb-4">
+                            <div class="card-header bg-light">
+                                <h6 class="mb-0">
+                                    <i class="bi bi-clipboard-check me-2"></i>
+                                    Sélection des Examens
+                                </h6>
+                            </div>
+                            <div class="card-body">
+                                {% if form.examens.field.queryset %}
+                                <div class="row">
+                                    {% for examen in form.examens.field.queryset %}
+                                    <div class="col-md-6 mb-3">
+                                        <div class="form-check">
+                                            <input class="form-check-input" 
+                                                   type="checkbox" 
+                                                   name="examens" 
+                                                   value="{{ examen.id }}" 
+                                                   id="examen_{{ examen.id }}"
+                                                   {% if examen in form.examens.initial %}checked{% endif %}>
+                                            <label class="form-check-label d-flex justify-content-between w-100" for="examen_{{ examen.id }}">
+                                                <span>
+                                                    <strong>{{ examen.nom }}</strong>
+                                                    <br>
+                                                    <small class="text-muted">{{ examen.code }} - {{ examen.categorie.nom }}</small>
+                                                </span>
+                                                <span class="badge bg-primary ms-2">
+                                                    {{ examen.prix|floatformat:0 }} FCFA
+                                                </span>
+                                            </label>
+                                        </div>
+                                    </div>
+                                    {% endfor %}
+                                </div>
+                                {% else %}
+                                <div class="text-center py-3">
+                                    <i class="bi bi-exclamation-triangle text-warning fs-1"></i>
+                                    <p class="mt-2 text-muted">Aucun examen disponible.</p>
+                                    <a href="/admin/core/examen/add/" class="btn btn-warning btn-sm">
+                                        <i class="bi bi-plus-circle me-2"></i>
+                                        Ajouter des examens
+                                    </a>
+                                </div>
+                                {% endif %}
+                            </div>
+                        </div>
+                        <!-- Ajoutez cette section après la sélection des examens -->
+                            <div class="row mb-4">
+                                <div class="col-md-6">
+                                    {{ form.statut_paiement|as_crispy_field }}
+                                </div>
+                            </div>
+
+                        <!-- Résumé du montant -->
+                        <div class="card mb-4">
+                            <div class="card-header bg-success text-white">
+                                <h6 class="mb-0">
+                                    <i class="bi bi-calculator me-2"></i>
+                                    Récapitulatif
+                                </h6>
+                            </div>
+                            <div class="card-body">
+                                <div class="row text-center">
+                                    <div class="col-md-4">
+                                        <h5 id="nombre-examens">0</h5>
+                                        <small class="text-muted">Nombre d'examens</small>
+                                    </div>
+                                    <div class="col-md-4">
+                                        <h5 id="montant-total">0</h5>
+                                        <small class="text-muted">Montant total</small>
+                                    </div>
+                                    <div class="col-md-4">
+                                        <h5 id="montant-fcfa">0 FCFA</h5>
+                                        <small class="text-muted">Total en FCFA</small>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="d-flex justify-content-between">
+                            <a href="{% url 'patient_detail' patient.pk %}" class="btn btn-secondary">
+                                <i class="bi bi-arrow-left me-2"></i>
+                                Annuler
+                            </a>
+                            <button type="submit" class="btn btn-success">
+                                <i class="bi bi-check-lg me-2"></i>
+                                Créer le Dossier
+                            </button>
+                        </div>
+                    </form>
                 </div>
             </div>
-
-            <div class="mb-3">
-                {{ form.statut_paiement.label_tag }}
-                {{ form.statut_paiement }}
-            </div>
-
-            <div class="alert alert-info">
-                <strong>Montant Total: <span id="montant-total">0</span> FCFA</strong>
-            </div>
-
-            <button type="submit" class="btn btn-primary">
-                <i class="bi bi-check-circle"></i> Créer le Dossier
-            </button>
-            <a href="{% url 'patient_detail' patient.pk %}" class="btn btn-secondary">
-                <i class="bi bi-x-circle"></i> Annuler
-            </a>
-        </form>
+        </div>
     </div>
 </div>
 
 <script>
 document.addEventListener('DOMContentLoaded', function() {
-    const checkboxes = document.querySelectorAll('.examen-checkbox');
+    const checkboxes = document.querySelectorAll('input[name="examens"]');
+    const nombreExamens = document.getElementById('nombre-examens');
     const montantTotal = document.getElementById('montant-total');
-    
-    checkboxes.forEach(checkbox => {
-        checkbox.addEventListener('change', function() {
-            let total = 0;
-            checkboxes.forEach(cb => {
-                if (cb.checked) {
-                    total += parseFloat(cb.dataset.prix);
-                }
-            });
-            montantTotal.textContent = total.toFixed(0).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+    const montantFcfa = document.getElementById('montant-fcfa');
+
+    function updateSummary() {
+        let count = 0;
+        let total = 0;
+
+        checkboxes.forEach(checkbox => {
+            if (checkbox.checked) {
+                count++;
+                // Extraire le prix du label
+                const label = checkbox.closest('.form-check').querySelector('.form-check-label');
+                const priceText = label.querySelector('.badge').textContent;
+                const price = parseFloat(priceText.replace(' FCFA', '').replace(/\s/g, ''));
+                total += price;
+            }
         });
+
+        nombreExamens.textContent = count;
+        montantTotal.textContent = total.toLocaleString('fr-FR');
+        montantFcfa.textContent = total.toLocaleString('fr-FR') + ' FCFA';
+    }
+    // Dans le script existant, ajoutez cette fonction
+function updatePaymentStatus() {
+    const montantTotal = parseFloat(montantFcfa.textContent.replace(' FCFA', '').replace(/\s/g, ''));
+    const statutSelect = document.querySelector('select[name="statut_paiement"]');
+    
+    if (montantTotal > 0) {
+        // Si montant > 0, permettre la sélection
+        statutSelect.disabled = false;
+    } else {
+        // Si aucun examen, forcer "en attente"
+        statutSelect.value = 'en_attente';
+        statutSelect.disabled = true;
+    }
+}
+
+// Appeler cette fonction dans updateSummary()
+    function updateSummary() {
+        let count = 0;
+        let total = 0;
+
+        checkboxes.forEach(checkbox => {
+            if (checkbox.checked) {
+                count++;
+                const label = checkbox.closest('.form-check').querySelector('.form-check-label');
+                const priceText = label.querySelector('.badge').textContent;
+                const price = parseFloat(priceText.replace(' FCFA', '').replace(/\s/g, ''));
+                total += price;
+            }
+        });
+
+        nombreExamens.textContent = count;
+        montantTotal.textContent = total.toLocaleString('fr-FR');
+        montantFcfa.textContent = total.toLocaleString('fr-FR') + ' FCFA';
+        
+        updatePaymentStatus(); // AJOUTEZ CET APPEL
+    }
+    checkboxes.forEach(checkbox => {
+        checkbox.addEventListener('change', updateSummary);
     });
+
+    // Initial calculation
+    updateSummary();
 });
 </script>
 {% endblock %}
