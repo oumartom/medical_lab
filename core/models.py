@@ -101,6 +101,51 @@ class Examen(models.Model):
         verbose_name_plural = "Examens"
         ordering = ['categorie__ordre', 'code']
 
+# class Dossier(models.Model):
+#     STATUT_CHOICES = [
+#         ('enregistre', 'Enregistré'),
+#         ('en_cours', 'En cours d\'analyse'),
+#         ('termine', 'Terminé'),
+#     ]
+    
+#     STATUT_PAIEMENT_CHOICES = [
+#         ('paye', 'Payé'),
+#         ('en_attente', 'En attente'),
+#     ]
+    
+#     numero = models.CharField(max_length=50, unique=True)
+#     patient = models.ForeignKey(Patient, on_delete=models.CASCADE, related_name='dossiers')
+#     categories = models.ManyToManyField(CategorieExamen, related_name='dossiers')  # NOUVEAU
+#     examens = models.ManyToManyField(Examen, related_name='dossiers')
+#     date_creation = models.DateTimeField(auto_now_add=True)
+#     date_prelevement = models.DateTimeField(null=True, blank=True)
+#     medecin_prescripteur = models.CharField(max_length=100, blank=True)
+#     statut = models.CharField(max_length=20, choices=STATUT_CHOICES, default='enregistre')
+#     statut_paiement = models.CharField(max_length=20, choices=STATUT_PAIEMENT_CHOICES, default='en_attente')
+#     montant_total = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+#     cree_par = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, related_name='dossiers_crees')
+    
+#     def save(self, *args, **kwargs):
+#         if not self.numero:
+#             now = timezone.now()
+#             prefix = now.strftime('%Y%m%d')
+#             last_dossier = Dossier.objects.filter(numero__startswith=prefix).order_by('-numero').first()
+#             if last_dossier:
+#                 last_number = int(last_dossier.numero[-4:])
+#                 new_number = last_number + 1
+#             else:
+#                 new_number = 1
+#             self.numero = f"{prefix}{new_number:04d}"
+        
+#         super().save(*args, **kwargs)
+    
+#     def __str__(self):
+#         return f"Dossier {self.numero} - {self.patient}"
+    
+#     class Meta:
+#         verbose_name = "Dossier"
+#         verbose_name_plural = "Dossiers"
+#         ordering = ['-date_creation']
 class Dossier(models.Model):
     STATUT_CHOICES = [
         ('enregistre', 'Enregistré'),
@@ -110,20 +155,29 @@ class Dossier(models.Model):
     
     STATUT_PAIEMENT_CHOICES = [
         ('paye', 'Payé'),
+        ('partiel', 'Paiement partiel'),
         ('en_attente', 'En attente'),
     ]
     
     numero = models.CharField(max_length=50, unique=True)
     patient = models.ForeignKey(Patient, on_delete=models.CASCADE, related_name='dossiers')
     examens = models.ManyToManyField(Examen, related_name='dossiers')
+    categories_selectionnees = models.ManyToManyField(CategorieExamen, blank=True, related_name='dossiers')
     date_creation = models.DateTimeField(auto_now_add=True)
     date_prelevement = models.DateTimeField(null=True, blank=True)
     medecin_prescripteur = models.CharField(max_length=100, blank=True)
     statut = models.CharField(max_length=20, choices=STATUT_CHOICES, default='enregistre')
     statut_paiement = models.CharField(max_length=20, choices=STATUT_PAIEMENT_CHOICES, default='en_attente')
     montant_total = models.DecimalField(max_digits=10, decimal_places=2, default=0)
-    cree_par = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, related_name='dossiers_crees')
     montant_paye = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    reste = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    cree_par = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, related_name='dossiers_crees')
+    conclusion_medicale = models.TextField(
+        blank=True, 
+        null=True,
+        verbose_name="Conclusion médicale",
+        help_text="Conclusion et recommandations personnalisées du médecin"
+    )
     def save(self, *args, **kwargs):
         if not self.numero:
             now = timezone.now()
@@ -145,6 +199,50 @@ class Dossier(models.Model):
         verbose_name = "Dossier"
         verbose_name_plural = "Dossiers"
         ordering = ['-date_creation']
+# class Dossier(models.Model):
+#     STATUT_CHOICES = [
+#         ('enregistre', 'Enregistré'),
+#         ('en_cours', 'En cours d\'analyse'),
+#         ('termine', 'Terminé'),
+#     ]
+    
+#     STATUT_PAIEMENT_CHOICES = [
+#         ('paye', 'Payé'),
+#         ('en_attente', 'En attente'),
+#     ]
+    
+#     numero = models.CharField(max_length=50, unique=True)
+#     patient = models.ForeignKey(Patient, on_delete=models.CASCADE, related_name='dossiers')
+#     examens = models.ManyToManyField(Examen, related_name='dossiers')
+#     date_creation = models.DateTimeField(auto_now_add=True)
+#     date_prelevement = models.DateTimeField(null=True, blank=True)
+#     medecin_prescripteur = models.CharField(max_length=100, blank=True)
+#     statut = models.CharField(max_length=20, choices=STATUT_CHOICES, default='enregistre')
+#     statut_paiement = models.CharField(max_length=20, choices=STATUT_PAIEMENT_CHOICES, default='en_attente')
+#     montant_total = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+#     cree_par = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, related_name='dossiers_crees')
+#     montant_paye = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+#     def save(self, *args, **kwargs):
+#         if not self.numero:
+#             now = timezone.now()
+#             prefix = now.strftime('%Y%m%d')
+#             last_dossier = Dossier.objects.filter(numero__startswith=prefix).order_by('-numero').first()
+#             if last_dossier:
+#                 last_number = int(last_dossier.numero[-4:])
+#                 new_number = last_number + 1
+#             else:
+#                 new_number = 1
+#             self.numero = f"{prefix}{new_number:04d}"
+        
+#         super().save(*args, **kwargs)
+    
+#     def __str__(self):
+#         return f"Dossier {self.numero} - {self.patient}"
+    
+#     class Meta:
+#         verbose_name = "Dossier"
+#         verbose_name_plural = "Dossiers"
+#         ordering = ['-date_creation']
 
 class Resultat(models.Model):
     dossier = models.ForeignKey(Dossier, on_delete=models.CASCADE, related_name='resultats')
@@ -204,3 +302,28 @@ def get_configuration_active():
         return CabinetConfiguration.objects.get(actif=True)
     except CabinetConfiguration.DoesNotExist:
         return CabinetConfiguration.objects.create(actif=True)
+    
+def verifier_resultats_complets(dossier):
+    """
+    Vérifie si TOUS les résultats d'un dossier sont validés.
+    Les sous-éléments sont optionnels : si un examen en a, ils doivent être remplis.
+    """
+    # Si aucun résultat n'existe
+    if not dossier.resultats.exists():
+        return False
+    
+    # Vérifier que chaque examen a un résultat validé
+    resultats_valides = dossier.resultats.filter(valide=True)
+    if resultats_valides.count() != dossier.examens.count():
+        return False
+    
+    # Vérifier les sous-éléments pour les résultats validés
+    for resultat in resultats_valides:
+        # Si l'examen a des sous-éléments configurés
+        if resultat.examen.sous_elements.exists():
+            # Chaque sous-résultat doit avoir une valeur
+            for sous_resultat in resultat.sous_resultats.all():
+                if not sous_resultat.valeur or sous_resultat.valeur.strip() == '':
+                    return False
+    
+    return True

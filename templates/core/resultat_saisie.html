@@ -44,6 +44,425 @@
         {% for categorie in categories %}
         <div class="card mb-4">
             <div class="card-header bg-light">
+                <h5 class="mb-0">
+                    <i class="bi bi-folder me-2"></i>
+                    {{ categorie.nom|upper }}
+                    <small class="text-muted">({{ categorie.examens.count }} examen(s))</small>
+                </h5>
+            </div>
+            <div class="card-body">
+                {% for resultat in resultats %}
+                    {% if resultat.examen.categorie == categorie %}
+                    <div class="mb-4 p-3 border rounded {% if resultat.valide %}bg-light{% endif %}">
+                        <!-- En-tête de l'examen -->
+                        <div class="d-flex justify-content-between align-items-center mb-3">
+                            <h6 class="mb-0">
+                                <i class="bi bi-clipboard-check me-2"></i>
+                                {{ resultat.examen.nom }}
+                                {% if resultat.examen.code %}
+                                <small class="text-muted">({{ resultat.examen.code }})</small>
+                                {% endif %}
+                            </h6>
+                            <div>
+                                {% if resultat.valide %}
+                                <span class="badge bg-success me-2">
+                                    <i class="bi bi-check-lg me-1"></i>Validé
+                                </span>
+                                {% endif %}
+                                <small class="text-muted">
+                                    {{ resultat.examen.categorie.nom }}
+                                </small>
+                            </div>
+                        </div>
+
+                        <!-- Indicateur de type de saisie -->
+                        {% with categorie_nom=resultat.examen.categorie.nom %}
+                        <div class="alert alert-info py-2 mb-3">
+                            <small>
+                                <i class="bi bi-info-circle me-1"></i>
+                                {% if 'SEROLOGIE' in categorie_nom.upper %}
+                                Saisie: <strong>Positive +</strong> / <strong>Négative -</strong>
+                                {% elif 'BIOCHIMIE' in categorie_nom.upper %}
+                                Saisie: <strong>High</strong> / <strong>Low</strong> / Valeur numérique
+                                {% else %}
+                                Saisie: Valeur numérique
+                                {% endif %}
+                            </small>
+                        </div>
+                        {% endwith %}
+
+                        <!-- Sous-éléments -->
+                        {% if resultat.sous_resultats.all %}
+                        <div class="table-responsive">
+                            <table class="table table-sm table-bordered">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th style="width: 30%">Paramètre</th>
+                                        <th style="width: 20%">Résultat</th>
+                                        <th style="width: 15%">Unité</th>
+                                        <th style="width: 25%">Valeurs de référence</th>
+                                        <th style="width: 10%">Statut</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for sous_resultat in resultat.sous_resultats.all %}
+                                    <tr class="{% if not sous_resultat.normal and sous_resultat.valeur %}table-warning{% endif %}">
+                                        <td>
+                                            <strong>{{ sous_resultat.sous_element.nom }}</strong>
+                                            {% if sous_resultat.sous_element.code %}
+                                            <br><small class="text-muted">{{ sous_resultat.sous_element.code }}</small>
+                                            {% endif %}
+                                        </td>
+                                        <td>
+                                            {% if resultat.valide %}
+                                            <span class="fw-bold">{{ sous_resultat.valeur|default:"Non saisi" }}</span>
+                                            {% else %}
+                                            <input type="text" 
+                                                   name="sous_valeur_{{ sous_resultat.id }}" 
+                                                   value="{{ sous_resultat.valeur }}"
+                                                   class="form-control form-control-sm resultat-input"
+                                                   data-categorie="{{ resultat.examen.categorie.nom }}"
+                                                   placeholder="Saisir résultat...">
+                                            {% endif %}
+                                        </td>
+                                        <td class="text-muted">
+                                            {{ sous_resultat.sous_element.unite_mesure|default:"-" }}
+                                        </td>
+                                        <td class="text-muted small">
+                                            {% if sous_resultat.sous_element.valeur_min is not None and sous_resultat.sous_element.valeur_max is not None %}
+                                            {{ sous_resultat.sous_element.valeur_min }} - {{ sous_resultat.sous_element.valeur_max }}
+                                            {% else %}
+                                            -
+                                            {% endif %}
+                                        </td>
+                                        <td class="text-center">
+                                            {% if sous_resultat.valeur %}
+                                                {% if sous_resultat.normal %}
+                                                <i class="bi bi-check-circle text-success" title="Normal"></i>
+                                                {% else %}
+                                                <i class="bi bi-exclamation-triangle text-warning" title="Hors normes"></i>
+                                                {% endif %}
+                                            {% else %}
+                                                <i class="bi bi-dash-circle text-muted" title="Non saisi"></i>
+                                            {% endif %}
+                                        </td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                        {% else %}
+                        <!-- Examen simple sans sous-éléments -->
+                        <div class="row align-items-center">
+                            <div class="col-md-8">
+                                {% if resultat.valide %}
+                                <div class="p-2 border rounded bg-white">
+                                    <strong>{{ resultat.valeur|default:"Non saisi" }}</strong>
+                                </div>
+                                {% else %}
+                                <input type="text" 
+                                       name="valeur_{{ resultat.id }}" 
+                                       value="{{ resultat.valeur }}"
+                                       class="form-control resultat-input"
+                                       data-categorie="{{ resultat.examen.categorie.nom }}"
+                                       placeholder="Saisir le résultat...">
+                                {% endif %}
+                                
+                                <!-- Commentaire pour examen simple -->
+                                <div class="mt-2">
+                                    <textarea name="commentaire_{{ resultat.id }}" 
+                                              class="form-control form-control-sm" 
+                                              rows="2"
+                                              placeholder="Commentaire optionnel..."
+                                              {% if resultat.valide %}readonly{% endif %}>{{ resultat.commentaire }}</textarea>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                {% if not resultat.valide %}
+                                <button type="submit" name="valider_{{ resultat.id }}" class="btn btn-success w-100 mb-2">
+                                    <i class="bi bi-check-lg me-1"></i>Valider
+                                </button>
+                                {% endif %}
+                                
+                                <!-- Référence pour examen simple -->
+                                {% if resultat.examen.valeur_min is not None and resultat.examen.valeur_max is not None %}
+                                <div class="small text-muted mt-2">
+                                    <strong>Référence:</strong><br>
+                                    {{ resultat.examen.valeur_min }} - {{ resultat.examen.valeur_max }}
+                                    {% if resultat.examen.unite_mesure %}
+                                    {{ resultat.examen.unite_mesure }}
+                                    {% endif %}
+                                </div>
+                                {% endif %}
+                            </div>
+                        </div>
+                        {% endif %}
+
+                        <!-- Commentaire pour examens avec sous-éléments -->
+                        {% if resultat.sous_resultats.all %}
+                        <div class="mt-3">
+                            <textarea name="commentaire_{{ resultat.id }}" 
+                                      class="form-control form-control-sm" 
+                                      rows="2"
+                                      placeholder="Commentaire global optionnel..."
+                                      {% if resultat.valide %}readonly{% endif %}>{{ resultat.commentaire }}</textarea>
+                        </div>
+                        {% endif %}
+                    </div>
+                    {% endif %}
+                {% endfor %}
+            </div>
+        </div>
+        {% endfor %}
+
+        <!-- NOUVELLE SECTION : Conclusion Médicale Personnalisée -->
+        <div class="card mb-4 border-primary">
+            <div class="card-header bg-primary text-white">
+                <h5 class="mb-0">
+                    <i class="bi bi-clipboard-pulse me-2"></i>
+                    Conclusion et Recommandations Médicales
+                </h5>
+            </div>
+            <div class="card-body">
+                <div class="alert alert-info mb-3">
+                    <i class="bi bi-info-circle me-2"></i>
+                    <strong>Note :</strong> Cette conclusion personnalisée apparaîtra sur le rapport PDF après les résultats d'analyse. 
+                    Elle est optionnelle mais recommandée pour une meilleure interprétation clinique.
+                </div>
+                
+                <div class="form-group">
+                    <label for="conclusion_medicale" class="form-label fw-bold">
+                        <i class="bi bi-pencil-square me-1"></i>
+                        Rédigez votre conclusion médicale :
+                    </label>
+                    <textarea 
+                        name="conclusion_medicale" 
+                        id="conclusion_medicale" 
+                        class="form-control" 
+                        rows="6"
+                        placeholder="Exemple : Les résultats révèlent une légère anémie microcytaire. Je recommande une supplémentation en fer (80mg/jour) et un contrôle de la NFS dans 3 mois. Le bilan hépatique est dans les normes. Hydratation et suivi recommandés."
+                        style="font-size: 14px;"
+                    >{{ dossier.conclusion_medicale }}</textarea>
+                    
+                    <div class="form-text mt-2">
+                        <i class="bi bi-lightbulb me-1"></i>
+                        <strong>Conseils :</strong> Mentionnez les principales anomalies détectées, les recommandations thérapeutiques, 
+                        les contrôles à prévoir et toute précaution particulière pour le patient.
+                    </div>
+                </div>
+
+                <!-- Aperçu du nombre de caractères -->
+                <div class="mt-2 text-end">
+                    <small class="text-muted">
+                        <span id="charCount">{{ dossier.conclusion_medicale|length|default:0 }}</span> caractères
+                    </small>
+                </div>
+            </div>
+        </div>
+
+        <div class="d-flex justify-content-between">
+            <a href="{% url 'dossier_detail' dossier.pk %}" class="btn btn-secondary">
+                <i class="bi bi-arrow-left me-2"></i>Retour
+            </a>
+            <div>
+                <button type="submit" name="sauvegarder" class="btn btn-primary btn-lg">
+                    <i class="bi bi-save me-2"></i>Sauvegarder tout
+                </button>
+            </div>
+        </div>
+    </form>
+</div>
+
+<!-- Modal Validation -->
+{% if peut_valider %}
+<div class="modal fade" id="validerToutModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header bg-warning text-dark">
+                <h5 class="modal-title">Validation de tous les résultats</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <p>Êtes-vous sûr de vouloir valider <strong>tous les résultats</strong> de ce dossier ?</p>
+                <div class="alert alert-info">
+                    <i class="bi bi-info-circle me-2"></i>
+                    Cette action marquera le dossier comme terminé.
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Annuler</button>
+                <button type="submit" form="resultatForm" name="valider_tout" class="btn btn-success">
+                    <i class="bi bi-check-all me-2"></i>Tout valider
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Aide à la saisie selon la catégorie
+    const inputs = document.querySelectorAll('.resultat-input');
+    inputs.forEach(input => {
+        const categorie = input.getAttribute('data-categorie') || '';
+        
+        input.addEventListener('focus', function() {
+            let placeholder = 'Saisir le résultat';
+            
+            if (categorie.includes('SEROLOGIE')) {
+                placeholder = 'Positive + / Négative -';
+            } else if (categorie.includes('BIOCHIMIE')) {
+                placeholder = 'High / Low / Valeur numérique';
+            }
+            
+            this.setAttribute('placeholder', placeholder);
+        });
+        
+        // Formatage en temps réel
+        input.addEventListener('blur', function() {
+            let valeur = this.value.trim().toUpperCase();
+            
+            if (categorie.includes('SEROLOGIE')) {
+                if (valeur === 'POS' || valeur === 'POSITIF' || valeur === '1' || valeur === 'OUI') {
+                    this.value = 'Positive +';
+                } else if (valeur === 'NEG' || valeur === 'NEGATIF' || valeur === '0' || valeur === 'NON') {
+                    this.value = 'Négative -';
+                }
+            } else if (categorie.includes('BIOCHIMIE')) {
+                if (valeur === 'HAUT' || valeur === 'ELEVE' || valeur === '↑' || valeur === 'H') {
+                    this.value = 'High';
+                } else if (valeur === 'BAS' || valeur === 'FAIBLE' || valeur === '↓' || valeur === 'L') {
+                    this.value = 'Low';
+                }
+            }
+        });
+    });
+
+    // Compteur de caractères pour la conclusion
+    const conclusionTextarea = document.getElementById('conclusion_medicale');
+    const charCount = document.getElementById('charCount');
+    
+    if (conclusionTextarea && charCount) {
+        conclusionTextarea.addEventListener('input', function() {
+            charCount.textContent = this.value.length;
+        });
+    }
+
+    // Vérification avant validation totale
+    const validerToutBtn = document.querySelector('button[name="valider_tout"]');
+    if (validerToutBtn) {
+        validerToutBtn.addEventListener('click', function(e) {
+            const inputsVides = document.querySelectorAll('input[type="text"].resultat-input:not([readonly])');
+            let nonRemplis = 0;
+            
+            inputsVides.forEach(input => {
+                if (!input.value.trim()) {
+                    nonRemplis++;
+                }
+            });
+            
+            if (nonRemplis > 0) {
+                if (!confirm(`Attention : ${nonRemplis} champ(s) ne sont pas remplis. Voulez-vous vraiment tout valider ?`)) {
+                    e.preventDefault();
+                }
+            }
+        });
+    }
+
+    // Sauvegarde automatique de la conclusion (optionnel)
+    let saveTimeout;
+    if (conclusionTextarea) {
+        conclusionTextarea.addEventListener('input', function() {
+            clearTimeout(saveTimeout);
+            // Indication visuelle de sauvegarde en attente
+            this.style.borderColor = '#ffc107';
+            
+            saveTimeout = setTimeout(() => {
+                this.style.borderColor = '#28a745';
+                setTimeout(() => {
+                    this.style.borderColor = '';
+                }, 1000);
+            }, 2000);
+        });
+    }
+});
+</script>
+
+<style>
+/* Style pour la zone de conclusion */
+#conclusion_medicale {
+    border: 2px solid #dee2e6;
+    transition: all 0.3s ease;
+}
+
+#conclusion_medicale:focus {
+    border-color: #0d6efd;
+    box-shadow: 0 0 0 0.25rem rgba(13, 110, 253, 0.25);
+}
+
+/* Animation du compteur de caractères */
+#charCount {
+    transition: color 0.3s ease;
+}
+
+.card.border-primary {
+    box-shadow: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.075);
+}
+
+/* Indication visuelle pour les champs modifiés */
+.resultat-input:focus {
+    border-color: #0d6efd;
+    box-shadow: 0 0 0 0.25rem rgba(13, 110, 253, 0.15);
+}
+</style>
+{% endblock %}
+{% comment %} {% extends 'base.html' %}
+
+{% block title %}Saisie des Résultats - Dossier {{ dossier.numero }}{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h1 class="h3 mb-0">
+            <i class="bi bi-clipboard-data text-primary me-2"></i>
+            Saisie des Résultats
+        </h1>
+        <div class="btn-group">
+            <a href="{% url 'dossier_detail' dossier.pk %}" class="btn btn-secondary">
+                <i class="bi bi-arrow-left me-2"></i>Retour
+            </a>
+            {% if peut_valider %}
+            <button type="button" class="btn btn-success" data-bs-toggle="modal" data-bs-target="#validerToutModal">
+                <i class="bi bi-check-all me-2"></i>Tout valider
+            </button>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Informations dossier -->
+    <div class="card mb-4">
+        <div class="card-body">
+            <div class="row">
+                <div class="col-md-3"><strong>Dossier:</strong> {{ dossier.numero }}</div>
+                <div class="col-md-3"><strong>Patient:</strong> {{ dossier.patient.prenom }} {{ dossier.patient.nom }}</div>
+                <div class="col-md-3">
+                    <strong>Statut:</strong> 
+                    <span class="badge bg-{% if dossier.statut == 'termine' %}success{% else %}warning{% endif %}">
+                        {{ dossier.get_statut_display }}
+                    </span>
+                </div>
+                <div class="col-md-3"><strong>Examens:</strong> {{ dossier.examens.count }}</div>
+            </div>
+        </div>
+    </div>
+
+    <form method="post" id="resultatForm">
+        {% csrf_token %}
+        
+        {% for categorie in categories %}
+        <div class="card mb-4">
+            <div class="card-header bg-light">
                 <h5 class="mb-0">{{ categorie.nom|upper }}</h5>
             </div>
             <div class="card-body">
@@ -242,7 +661,7 @@ document.addEventListener('DOMContentLoaded', function() {
     });
 });
 </script>
-{% endblock %}
+{% endblock %} {% endcomment %}
 {% comment %} {% extends 'base.html' %}
 {% load crispy_forms_tags %}
 

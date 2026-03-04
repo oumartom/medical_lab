@@ -19,11 +19,19 @@
             <a href="{% url 'generer_facture' dossier.pk %}" class="btn btn-info">
                 <i class="bi bi-receipt me-2"></i>Facture PDF
             </a>
-            {% if dossier.statut == 'termine' %}
+            <!-- ✅ CORRECT : -->
+            {% if peut_generer_rapport %}
             <a href="{% url 'generer_rapport' dossier.pk %}" class="btn btn-success">
                 <i class="bi bi-file-pdf me-2"></i>Rapport PDF
             </a>
+            {% elif a_des_resultats_valides %}
+            <div class="alert alert-warning mb-0">
+                <i class="bi bi-exclamation-triangle me-2"></i>
+                Tous les résultats ne sont pas validés. 
+                <a href="{% url 'resultat_saisie' dossier.id %}">Compléter la saisie</a>
+            </div>
             {% endif %}
+
             <a href="{% url 'dossier_list' %}" class="btn btn-secondary">
                 <i class="bi bi-arrow-left me-2"></i>Retour
             </a>

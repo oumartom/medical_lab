@@ -34,4 +34,8 @@ urlpatterns = [
     # URLs pour les QR codes
     path('dossiers/<int:pk>/qr-rapport/', views.rediriger_vers_rapport, name='qr_rapport'),
     path('dossiers/<int:pk>/qr-facture/', views.rediriger_vers_facture, name='qr_facture'),
+    path('ajax/get-examens-by-categorie/', views.get_examens_by_categorie, name='get_examens_by_categorie'),
+    
+    # Ou si vous utilisez cette structure :
+    path('get-examens-by-categorie/', views.get_examens_by_categorie, name='get_examens_by_categorie'),
 ]

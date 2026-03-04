@@ -1,6 +1,579 @@
 {% extends 'base.html' %}
 {% load crispy_forms_tags %}
 
+{% block title %}{{ title }}{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="row justify-content-center">
+        <div class="col-lg-10">
+            <!-- En-tête -->
+            <div class="card shadow-lg mb-4">
+                <div class="card-header" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);">
+                    <div class="d-flex align-items-center text-white">
+                        <i class="bi bi-folder-plus fs-3 me-3"></i>
+                        <div>
+                            <h4 class="mb-0">{{ title }}</h4>
+                            <small class="opacity-75">Création d'un nouveau dossier médical</small>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Informations patient -->
+                <div class="card-body bg-light">
+                    <div class="alert alert-info border-info shadow-sm">
+                        <div class="d-flex align-items-center">
+                            <div class="bg-white rounded-circle p-3 me-3 shadow-sm">
+                                <i class="bi bi-person-fill fs-2 text-info"></i>
+                            </div>
+                            <div>
+                                <h5 class="mb-1">{{ patient.prenom }} {{ patient.nom }}</h5>
+                                <div class="text-muted">
+                                    <i class="bi bi-gender-ambiguous me-2"></i>{{ patient.get_sexe_display }}
+                                    <i class="bi bi-calendar ms-3 me-2"></i>{{ patient.age }} ans
+                                    <i class="bi bi-telephone ms-3 me-2"></i>{{ patient.telephone }}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Formulaire -->
+            <form method="post" id="dossier-form" novalidate>
+                {% csrf_token %}
+
+                <!-- Informations générales -->
+                <div class="card shadow-sm mb-4">
+                    <div class="card-header bg-white border-bottom">
+                        <h5 class="mb-0">
+                            <i class="bi bi-info-circle text-primary me-2"></i>
+                            Informations générales
+                        </h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label class="form-label fw-bold">
+                                    <i class="bi bi-person-badge me-2"></i>Médecin prescripteur
+                                </label>
+                                {{ form.medecin_prescripteur }}
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label fw-bold">
+                                    <i class="bi bi-calendar-event me-2"></i>Date de prélèvement
+                                </label>
+                                {{ form.date_prelevement }}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Étape 1 : Sélection de la catégorie -->
+                <div class="card shadow-sm mb-4 border-primary">
+                    <div class="card-header" style="background: linear-gradient(to right, #e3f2fd, #bbdefb);">
+                        <h5 class="mb-0 text-dark">
+                            <span class="badge bg-primary me-2">1</span>
+                            <i class="bi bi-bookmarks me-2"></i>
+                            Choisir une catégorie d'examens
+                        </h5>
+                    </div>
+                    <div class="card-body">
+                        <label class="form-label fw-bold">Catégorie</label>
+                        {{ form.categorie_temp }}
+                        <small class="form-text text-muted d-block mt-2">
+                            <i class="bi bi-info-circle me-1"></i>
+                            Sélectionnez une catégorie pour afficher les examens disponibles
+                        </small>
+                    </div>
+                </div>
+
+                <!-- Étape 2 : Sélection des examens -->
+                <div class="card shadow-sm mb-4 border-success">
+                    <div class="card-header" style="background: linear-gradient(to right, #e8f5e9, #c8e6c9);">
+                        <h5 class="mb-0 text-dark">
+                            <span class="badge bg-success me-2">2</span>
+                            <i class="bi bi-clipboard-check me-2"></i>
+                            Sélectionner les examens
+                        </h5>
+                    </div>
+                    <div class="card-body">
+                        <!-- Loader -->
+                        <div id="examens-loading" class="text-center py-5" style="display: none;">
+                            <div class="spinner-border text-primary mb-3" role="status" style="width: 3rem; height: 3rem;">
+                                <span class="visually-hidden">Chargement...</span>
+                            </div>
+                            <p class="text-muted">Chargement des examens...</p>
+                        </div>
+                        
+                        <!-- Placeholder initial -->
+                        <div id="examens-placeholder" class="text-center py-5">
+                            <i class="bi bi-arrow-up-circle text-muted mb-3" style="font-size: 4rem;"></i>
+                            <p class="text-muted fs-5">
+                                Veuillez d'abord sélectionner une catégorie ci-dessus
+                            </p>
+                        </div>
+                        
+                        <!-- Container pour les examens -->
+                        <div id="examens-container" style="display: none;">
+                            <div id="examens-list" class="row g-3">
+                                <!-- Les examens seront chargés ici -->
+                            </div>
+                        </div>
+                        
+                        <!-- Message si aucun examen -->
+                        <div id="no-examens" class="text-center py-5" style="display: none;">
+                            <i class="bi bi-exclamation-triangle text-warning mb-3" style="font-size: 4rem;"></i>
+                            <p class="text-muted fs-5 mb-3">
+                                Aucun examen disponible pour cette catégorie
+                            </p>
+                            <a href="/admin/core/examen/add/" class="btn btn-warning" target="_blank">
+                                <i class="bi bi-plus-circle me-2"></i>
+                                Ajouter des examens
+                            </a>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Statut de paiement -->
+                <div class="card shadow-sm mb-4 border-warning">
+                    <div class="card-header" style="background: linear-gradient(to right, #fff3cd, #ffe69c);">
+                        <h5 class="mb-0 text-dark">
+                            <span class="badge bg-warning text-dark me-2">3</span>
+                            <i class="bi bi-credit-card me-2"></i>
+                            Paiement
+                        </h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label class="form-label fw-bold">
+                                    <i class="bi bi-cash-coin me-2"></i>Montant payé par le patient
+                                </label>
+                                {{ form.montant_paye }}
+                                <small class="form-text text-muted d-block mt-1">
+                                    <i class="bi bi-info-circle me-1"></i>
+                                    Entrez le montant donné par le patient
+                                </small>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label fw-bold">Statut de paiement</label>
+                                <select name="statut_paiement" class="form-select" id="id_statut_paiement" required>
+                                    <option value="en_attente">En attente</option>
+                                    <option value="partiel">Paiement partiel</option>
+                                    <option value="paye">Payé</option>
+                                </select>
+                                <small class="form-text text-muted d-block mt-1">
+                                    <i class="bi bi-info-circle me-1"></i>
+                                    Sera mis à jour automatiquement
+                                </small>
+                            </div>
+                        </div>
+
+                        <!-- Zone de calcul du reste -->
+                        <div id="reste-container" class="mt-4 p-3 rounded d-none">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <span class="fw-bold">
+                                    <i class="bi bi-calculator me-2"></i>Calcul:
+                                </span>
+                                <span id="calcul-detail" class="text-muted"></span>
+                            </div>
+                            <hr>
+                            <div class="d-flex justify-content-between align-items-center">
+                                <span class="fs-5 fw-bold" id="reste-label">Reste à rendre:</span>
+                                <span class="fs-4 fw-bold" id="reste-montant">0 FCFA</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Récapitulatif -->
+                <div class="card shadow-lg mb-4 border-success">
+                    <div class="card-header text-white" style="background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%);">
+                        <h5 class="mb-0">
+                            <i class="bi bi-calculator me-2"></i>
+                            Récapitulatif de la transaction
+                        </h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="row text-center g-3">
+                            <div class="col-md-3">
+                                <div class="p-3 bg-light rounded">
+                                    <i class="bi bi-file-earmark-medical text-primary fs-3 mb-2"></i>
+                                    <h3 class="mb-1 text-primary" id="nombre-examens">0</h3>
+                                    <small class="text-muted text-uppercase fw-bold">Examens</small>
+                                </div>
+                            </div>
+                            <div class="col-md-3">
+                                <div class="p-3 bg-danger bg-opacity-10 rounded border border-danger">
+                                    <i class="bi bi-cart-check text-danger fs-3 mb-2"></i>
+                                    <h3 class="mb-1 text-danger" id="montant-total-display">0</h3>
+                                    <small class="text-muted text-uppercase fw-bold">À payer</small>
+                                </div>
+                            </div>
+                            <div class="col-md-3">
+                                <div class="p-3 bg-warning bg-opacity-10 rounded border border-warning">
+                                    <i class="bi bi-cash-stack text-warning fs-3 mb-2"></i>
+                                    <h3 class="mb-1 text-warning" id="montant-paye-display">0</h3>
+                                    <small class="text-muted text-uppercase fw-bold">Payé</small>
+                                </div>
+                            </div>
+                            <div class="col-md-3">
+                                <div class="p-3 rounded" id="reste-card">
+                                    <i class="bi bi-wallet2 fs-3 mb-2" id="reste-icon"></i>
+                                    <h3 class="mb-1" id="montant-fcfa">0 FCFA</h3>
+                                    <small class="text-muted text-uppercase fw-bold" id="reste-text">Reste</small>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Boutons d'action -->
+                <div class="d-flex justify-content-between gap-3 mb-4">
+                    <a href="{% url 'patient_detail' patient.pk %}" class="btn btn-outline-secondary btn-lg">
+                        <i class="bi bi-arrow-left me-2"></i>
+                        Annuler
+                    </a>
+                    <button type="submit" class="btn btn-success btn-lg px-5" id="submit-btn">
+                        <i class="bi bi-check-circle me-2"></i>
+                        Créer le Dossier
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<style>
+/* Améliorations visuelles */
+.card {
+    border: none;
+    transition: transform 0.2s;
+}
+
+.card:hover {
+    transform: translateY(-2px);
+}
+
+.form-check {
+    padding: 15px;
+    border-radius: 10px;
+    transition: all 0.3s ease;
+    border: 2px solid #e9ecef;
+    background: white;
+}
+
+.form-check:hover {
+    background: #f8f9fa;
+    border-color: #667eea;
+    box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+    transform: translateY(-2px);
+}
+
+.form-check-input {
+    width: 1.3em;
+    height: 1.3em;
+    margin-top: 0.25em;
+}
+
+.form-check-input:checked {
+    background-color: #28a745;
+    border-color: #28a745;
+}
+
+.form-check-input:checked ~ .form-check-label {
+    font-weight: 600;
+    color: #28a745;
+}
+
+.badge-prix {
+    font-size: 1rem;
+    padding: 8px 15px;
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+}
+
+.btn-lg {
+    padding: 12px 30px;
+    font-weight: 600;
+}
+
+@media (max-width: 768px) {
+    .card-body {
+        padding: 1rem;
+    }
+}
+</style>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    console.log('🚀 Initialisation du formulaire de dossier');
+    
+    // Éléments du DOM
+    const categorieSelect = document.getElementById('id_categorie_temp');
+    const examensContainer = document.getElementById('examens-container');
+    const examensList = document.getElementById('examens-list');
+    const examensPlaceholder = document.getElementById('examens-placeholder');
+    const examensLoading = document.getElementById('examens-loading');
+    const noExamens = document.getElementById('no-examens');
+    const nombreExamens = document.getElementById('nombre-examens');
+    const montantTotalDisplay = document.getElementById('montant-total-display');
+    const montantPayeDisplay = document.getElementById('montant-paye-display');
+    const montantFcfa = document.getElementById('montant-fcfa');
+    const resteCard = document.getElementById('reste-card');
+    const resteIcon = document.getElementById('reste-icon');
+    const resteText = document.getElementById('reste-text');
+    const statutSelect = document.querySelector('select[name="statut_paiement"]');
+    const montantPayeInput = document.getElementById('id_montant_paye');
+    const resteContainer = document.getElementById('reste-container');
+    const resteLabel = document.getElementById('reste-label');
+    const resteMontant = document.getElementById('reste-montant');
+    const calculDetail = document.getElementById('calcul-detail');
+    const submitBtn = document.getElementById('submit-btn');
+
+    let montantTotal = 0;
+
+    console.log('✓ Éléments DOM chargés');
+
+    // Charger les examens quand on change la catégorie
+    categorieSelect.addEventListener('change', function() {
+        const selectedCategorie = this.value;
+        
+        console.log('📋 Catégorie sélectionnée:', selectedCategorie);
+        
+        if (!selectedCategorie) {
+            examensContainer.style.display = 'none';
+            examensPlaceholder.style.display = 'block';
+            noExamens.style.display = 'none';
+            examensLoading.style.display = 'none';
+            updateSummary();
+            return;
+        }
+
+        examensPlaceholder.style.display = 'none';
+        examensLoading.style.display = 'block';
+        examensContainer.style.display = 'none';
+        noExamens.style.display = 'none';
+
+        const url = `/ajax/get-examens-by-categorie/?categorie_id=${selectedCategorie}`;
+        console.log('🌐 Appel AJAX:', url);
+        
+        fetch(url)
+            .then(response => {
+                console.log('📥 Réponse reçue:', response.status);
+                if (!response.ok) {
+                    throw new Error(`Erreur HTTP: ${response.status}`);
+                }
+                return response.json();
+            })
+            .then(data => {
+                console.log('✓ Données JSON:', data);
+                examensLoading.style.display = 'none';
+                
+                if (data.examens && data.examens.length > 0) {
+                    displayExamens(data.examens);
+                    examensContainer.style.display = 'block';
+                } else {
+                    noExamens.style.display = 'block';
+                }
+                
+                updateSummary();
+            })
+            .catch(error => {
+                console.error('❌ Erreur AJAX:', error);
+                examensLoading.style.display = 'none';
+                alert('Erreur lors du chargement des examens: ' + error.message);
+            });
+    });
+
+    function displayExamens(examens) {
+        console.log(`📝 Affichage de ${examens.length} examens`);
+        examensList.innerHTML = '';
+        
+        examens.forEach(examen => {
+            const examenDiv = document.createElement('div');
+            examenDiv.className = 'col-md-6';
+            examenDiv.innerHTML = `
+                <div class="form-check">
+                    <input class="form-check-input examen-checkbox" 
+                           type="checkbox" 
+                           name="examens" 
+                           value="${examen.id}" 
+                           id="examen_${examen.id}"
+                           data-prix="${examen.prix}">
+                    <label class="form-check-label d-flex justify-content-between align-items-start w-100" 
+                           for="examen_${examen.id}">
+                        <span>
+                            <strong class="d-block">${examen.nom}</strong>
+                            <small class="text-muted">
+                                <i class="bi bi-upc-scan me-1"></i>${examen.code}
+                                ${examen.unite_mesure ? ' • ' + examen.unite_mesure : ''}
+                            </small>
+                        </span>
+                        <span class="badge badge-prix">
+                            ${parseInt(examen.prix).toLocaleString('fr-FR')} FCFA
+                        </span>
+                    </label>
+                </div>
+            `;
+            examensList.appendChild(examenDiv);
+        });
+
+        document.querySelectorAll('.examen-checkbox').forEach(checkbox => {
+            checkbox.addEventListener('change', updateSummary);
+        });
+        
+        console.log('✓ Examens affichés');
+    }
+
+    function updateSummary() {
+        const checkboxes = document.querySelectorAll('.examen-checkbox:checked');
+        const count = checkboxes.length;
+        montantTotal = 0;
+
+        checkboxes.forEach(checkbox => {
+            montantTotal += parseFloat(checkbox.dataset.prix);
+        });
+
+        nombreExamens.textContent = count;
+        montantTotalDisplay.textContent = montantTotal.toLocaleString('fr-FR') + ' FCFA';
+        
+        calculateReste();
+        
+        console.log(`💰 Récapitulatif: ${count} examens, ${montantTotal} FCFA`);
+    }
+
+    function calculateReste() {
+        const montantPaye = parseFloat(montantPayeInput.value) || 0;
+        const reste = montantPaye - montantTotal;
+        
+        montantPayeDisplay.textContent = montantPaye.toLocaleString('fr-FR') + ' FCFA';
+        
+        // Afficher le détail du calcul
+        if (montantPaye > 0) {
+            resteContainer.classList.remove('d-none');
+            calculDetail.textContent = `${montantPaye.toLocaleString('fr-FR')} - ${montantTotal.toLocaleString('fr-FR')}`;
+        } else {
+            resteContainer.classList.add('d-none');
+        }
+        
+        // Mise à jour du reste avec couleurs appropriées
+        if (reste > 0) {
+            // À rendre (vert)
+            resteCard.className = 'p-3 bg-success bg-opacity-10 rounded border border-success';
+            resteIcon.className = 'bi bi-wallet2 text-success fs-3 mb-2';
+            montantFcfa.className = 'mb-1 text-success';
+            montantFcfa.textContent = reste.toLocaleString('fr-FR') + ' FCFA';
+            resteText.textContent = 'À RENDRE';
+            resteLabel.innerHTML = '<i class="bi bi-arrow-return-left me-2"></i>Monnaie à rendre:';
+            resteMontant.className = 'fs-4 fw-bold text-success';
+            resteMontant.textContent = reste.toLocaleString('fr-FR') + ' FCFA';
+            
+            // Statut payé
+            statutSelect.value = 'paye';
+            statutSelect.disabled = true;
+        } else if (reste < 0) {
+            // Reste à payer (rouge)
+            resteCard.className = 'p-3 bg-danger bg-opacity-10 rounded border border-danger';
+            resteIcon.className = 'bi bi-exclamation-triangle text-danger fs-3 mb-2';
+            montantFcfa.className = 'mb-1 text-danger';
+            montantFcfa.textContent = Math.abs(reste).toLocaleString('fr-FR') + ' FCFA';
+            resteText.textContent = 'RESTE À PAYER';
+            resteLabel.innerHTML = '<i class="bi bi-exclamation-circle me-2"></i>Reste à payer:';
+            resteMontant.className = 'fs-4 fw-bold text-danger';
+            resteMontant.textContent = Math.abs(reste).toLocaleString('fr-FR') + ' FCFA';
+            
+            // Statut partiel ou en attente
+            if (montantPaye > 0) {
+                statutSelect.value = 'partiel';
+            } else {
+                statutSelect.value = 'en_attente';
+            }
+            statutSelect.disabled = true;
+        } else {
+            // Équilibre parfait (bleu)
+            resteCard.className = 'p-3 bg-info bg-opacity-10 rounded border border-info';
+            resteIcon.className = 'bi bi-check-circle text-info fs-3 mb-2';
+            montantFcfa.className = 'mb-1 text-info';
+            montantFcfa.textContent = '0 FCFA';
+            resteText.textContent = 'SOLDE';
+            resteLabel.innerHTML = '<i class="bi bi-check-circle me-2"></i>Solde:';
+            resteMontant.className = 'fs-4 fw-bold text-info';
+            resteMontant.textContent = '0 FCFA';
+            
+            // Statut payé si montant > 0
+            if (montantPaye > 0) {
+                statutSelect.value = 'paye';
+            } else {
+                statutSelect.value = 'en_attente';
+            }
+            statutSelect.disabled = true;
+        }
+        
+        console.log(`💵 Montant payé: ${montantPaye} FCFA, Reste: ${reste} FCFA`);
+    }
+
+    // Événement sur le champ montant payé
+    montantPayeInput.addEventListener('input', calculateReste);
+    montantPayeInput.addEventListener('change', calculateReste);
+
+    // REMPLACER la section "Validation du formulaire" par ce code :
+
+// Validation du formulaire
+document.getElementById('dossier-form').addEventListener('submit', function(e) {
+    const checkboxes = document.querySelectorAll('.examen-checkbox:checked');
+    
+    console.log('📤 Soumission du formulaire');
+    console.log(`Examens sélectionnés: ${checkboxes.length}`);
+
+    if (checkboxes.length === 0) {
+        e.preventDefault();
+        alert('⚠️ Veuillez sélectionner au moins un examen pour créer le dossier.');
+        return false;
+    }
+
+        // Vérifier le montant payé (doit être un nombre positif)
+        const montantPaye = parseFloat(montantPayeInput.value) || 0;
+        if (montantPaye < 0) {
+            e.preventDefault();
+            alert('⚠️ Le montant payé ne peut pas être négatif.');
+            return false;
+        }
+
+        // TOUT EST BON - Active la soumission
+        console.log('✅ Validation OK - Soumission en cours...');
+        
+        // Désactiver le bouton APRÈS validation
+        submitBtn.disabled = true;
+        submitBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Création en cours...';
+        
+        // Permettre la soumission normale du formulaire
+        return true;
+    });
+
+    // NOUVEAU : Réactiver le bouton si la page est rechargée après erreur
+    window.addEventListener('load', function() {
+        if (submitBtn.disabled) {
+            console.log('🔄 Réactivation du bouton après erreur');
+            submitBtn.disabled = false;
+            submitBtn.innerHTML = '<i class="bi bi-check-circle me-2"></i>Créer le Dossier';
+        }
+    });
+    // Force la réactivation du bouton si erreur serveur
+    {% if reactivate_button %}
+    console.log('🔄 Réactivation du bouton (erreur serveur)');
+    submitBtn.disabled = false;
+    submitBtn.innerHTML = '<i class="bi bi-check-circle me-2"></i>Créer le Dossier';
+    {% endif %}
+    // Init
+    updateSummary();
+    console.log('✓ Formulaire initialisé');
+});
+</script>
+{% endblock %}
+{% comment %} {% extends 'base.html' %}
+{% load crispy_forms_tags %}
+
 {% block title %}{{ title }} - {{ config.nom_cabinet }}{% endblock %}
 
 {% block content %}
@@ -207,4 +780,4 @@ function updatePaymentStatus() {
     updateSummary();
 });
 </script>
-{% endblock %}
+{% endblock %} {% endcomment %}
